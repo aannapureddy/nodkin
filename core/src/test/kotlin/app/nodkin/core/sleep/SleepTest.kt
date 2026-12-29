@@ -1,0 +1,109 @@
+package app.nodkin.core.sleep
+
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SleepTest {
+    private val la = ZoneId.of("America/Los_Angeles")
+    private val ny = ZoneId.of("America/New_York")
+
+    private fun at(text: String, zone: ZoneId = la): Instant = LocalDateTime.parse(text).atZone(zone).toInstant()
+
+    private fun sleep(start: Instant, end: Instant?, startZone: ZoneId = la, endZone: ZoneId? = la) =
+        Sleep(id = "a", start = start, startZone = startZone, end = end, endZone = endZone)
+
+    @Test
+    fun `a nap started 10 minutes ago shows 10 minutes`() {
+        val start = at("2030-05-01T10:00")
+        assertEquals(Duration.ofMinutes(10), sleep(start, null).length(start.plusSeconds(600)))
+    }
+
+    @Test
+    fun `shown lengths match the shown times, whatever the seconds`() {
+        val s = sleep(at("2030-05-01T12:55:50"), at("2030-05-01T13:40:05"))
+        assertEquals(Duration.ofMinutes(45), s.clockLength(Instant.MAX))
+    }
+
+    @Test
+    fun `length is never negative if the clock moves back`() {
+        val start = at("2030-05-01T10:00")
+        assertEquals(Duration.ZERO, sleep(start, null).length(start.minusSeconds(60)))
+    }
+
+    @Test
+    fun `length is right across midnight`() {
+        val s = sleep(at("2030-05-01T22:30"), at("2030-05-02T01:15"))
+        assertEquals(Duration.ofMinutes(165), s.length(Instant.MAX))
+    }
+
+    @Test
+    fun `length is right when clocks go forward`() {
+        // 02:00 becomes 03:00 on March 10, 2030, so 01:00 to 04:00 is two hours.
+        val s = sleep(at("2030-03-10T01:00"), at("2030-03-10T04:00"))
+        assertEquals(Duration.ofHours(2), s.length(Instant.MAX))
+    }
+
+    @Test
+    fun `length is right when clocks go back`() {
+        // 02:00 becomes 01:00 on November 3, 2030, so 00:00 to 04:00 is five hours.
+        val s = sleep(at("2030-11-03T00:00"), at("2030-11-03T04:00"))
+        assertEquals(Duration.ofHours(5), s.length(Instant.MAX))
+    }
+
+    @Test
+    fun `length is right when the time zone changes mid-sleep`() {
+        val s = sleep(at("2030-05-01T10:00", la), at("2030-05-01T15:00", ny), la, ny)
+        assertEquals(Duration.ofHours(2), s.length(Instant.MAX))
+    }
+
+    @Test
+    fun `sleeps starting from 20-00 to 05-59 are guessed as night`() {
+        fun guess(time: String) = SleepType.guess(at("2030-05-01T$time"), la)
+        assertEquals(SleepType.NAP, guess("19:59"))
+        assertEquals(SleepType.NIGHT, guess("20:00"))
+        assertEquals(SleepType.NIGHT, guess("05:59"))
+        assertEquals(SleepType.NAP, guess("06:00"))
+    }
+
+    @Test
+    fun `asks about naps after 4 hours and nights after 14`() {
+        val nap = sleep(at("2030-05-01T10:00"), null)
+        assertFalse(nap.isUnusuallyLong(at("2030-05-01T13:59")))
+        assertTrue(nap.isUnusuallyLong(at("2030-05-01T14:00")))
+        assertFalse(nap.copy(end = at("2030-05-01T15:00")).isUnusuallyLong(at("2030-05-01T16:00")))
+
+        val night = sleep(at("2030-05-01T20:00"), null)
+        assertFalse(night.isUnusuallyLong(at("2030-05-02T09:59")))
+        assertTrue(night.isUnusuallyLong(at("2030-05-02T10:00")))
+    }
+
+    @Test
+    fun `a sleep across midnight is split for display and stays one record`() {
+        val s = sleep(at("2030-05-01T22:30"), at("2030-05-02T01:15"))
+        val first = Day.parts(listOf(s), LocalDate.of(2030, 5, 1), la, Instant.MAX).single()
+        val second = Day.parts(listOf(s), LocalDate.of(2030, 5, 2), la, Instant.MAX).single()
+        assertEquals(Duration.ofMinutes(90), first.length)
+        assertEquals(Duration.ofMinutes(75), second.length)
+        assertEquals(s, first.sleep)
+        assertEquals(s, second.sleep)
+        assertTrue(Day.parts(listOf(s), LocalDate.of(2030, 5, 3), la, Instant.MAX).isEmpty())
+    }
+
+    @Test
+    fun `age is shown in days, then weeks, then months`() {
+        val birth = LocalDate.of(2030, 1, 15)
+        assertEquals(Age.NotBornYet, Age.of(birth, birth.minusDays(1)))
+        assertEquals(Age.Days(13), Age.of(birth, birth.plusDays(13)))
+        assertEquals(Age.Weeks(2), Age.of(birth, birth.plusDays(14)))
+        assertEquals(Age.Weeks(10), Age.of(birth, birth.plusDays(76)))
+        assertEquals(Age.Weeks(17), Age.of(birth, LocalDate.of(2030, 5, 14)))
+        assertEquals(Age.Months(4), Age.of(birth, LocalDate.of(2030, 5, 15)))
+    }
+}

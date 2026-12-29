@@ -1,0 +1,96 @@
+package app.nodkin.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.nodkin.core.sleep.Sleep
+import app.nodkin.data.Baby
+import app.nodkin.data.ClockFormat
+import app.nodkin.data.SaveResult
+import app.nodkin.data.toEntity
+import app.nodkin.data.toModel
+import app.nodkin.nodkin
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class Today(val date: LocalDate, val zone: ZoneId, val sleeps: List<Sleep>)
+
+data class MainState(
+    val baby: Baby?,
+    val clockFormat: ClockFormat,
+    val running: Sleep?,
+    val lastEnded: Sleep?,
+    val today: Today,
+)
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val nodkin = app.nodkin
+
+    /** Follows midnight and time zone changes while the app is open. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val today = flow {
+        while (true) {
+            val zone = ZoneId.systemDefault()
+            emit(LocalDate.now(zone) to zone)
+            delay(5_000)
+        }
+    }.distinctUntilChanged().flatMapLatest { (date, zone) ->
+        nodkin.sleeps.between(date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant())
+            .map { Today(date, zone, it) }
+    }
+
+    /** Null until everything has loaded. */
+    val state: StateFlow<MainState?> = combine(
+        nodkin.db.baby().watch(),
+        nodkin.settings.clockFormat,
+        nodkin.sleeps.running,
+        nodkin.sleeps.lastEnded,
+        today,
+    ) { baby, clock, running, lastEnded, today ->
+        MainState(baby?.toModel(), clock, running, lastEnded, today)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun saveBaby(baby: Baby) {
+        viewModelScope.launch { nodkin.db.baby().put(baby.toEntity(Instant.now())) }
+    }
+
+    fun setClockFormat(format: ClockFormat) {
+        viewModelScope.launch { nodkin.settings.setClockFormat(format) }
+    }
+
+    fun refreshOutside() {
+        viewModelScope.launch { nodkin.refresh() }
+    }
+
+    fun start(onResult: (SaveResult) -> Unit) {
+        viewModelScope.launch { onResult(nodkin.sleeps.start()) }
+    }
+
+    fun stop(id: String, onStopped: (Sleep) -> Unit) {
+        viewModelScope.launch { nodkin.sleeps.stop(id)?.let(onStopped) }
+    }
+
+    fun resume(id: String) {
+        viewModelScope.launch { nodkin.sleeps.resume(id) }
+    }
+
+    fun save(sleep: Sleep, onResult: (SaveResult) -> Unit) {
+        viewModelScope.launch { onResult(nodkin.sleeps.save(sleep)) }
+    }
+
+    fun delete(id: String) {
+        viewModelScope.launch { nodkin.sleeps.delete(id) }
+    }
+}

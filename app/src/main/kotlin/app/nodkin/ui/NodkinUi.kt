@@ -1,0 +1,249 @@
+package app.nodkin.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import app.nodkin.R
+import app.nodkin.core.sleep.Sleep
+import app.nodkin.data.SaveResult
+import app.nodkin.ui.edit.EditScreen
+import app.nodkin.ui.home.HomeScreen
+import app.nodkin.ui.settings.SettingsScreen
+import app.nodkin.ui.setup.BabyForm
+import app.nodkin.ui.theme.NodkinColors
+import app.nodkin.ui.theme.NodkinText
+import app.nodkin.ui.theme.NodkinTheme
+import app.nodkin.ui.timer.TimerScreen
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+@Serializable
+private data object Home : NavKey
+
+@Serializable
+private data object Timer : NavKey
+
+@Serializable
+private data object Settings : NavKey
+
+@Serializable
+private data object EditBaby : NavKey
+
+@Serializable
+private data class EditSleep(val id: String?) : NavKey
+
+@Composable
+fun NodkinUi() {
+    val model = viewModel<MainViewModel>()
+    val state = model.state.collectAsStateWithLifecycle().value
+
+    // The timer notification can be swiped away. Opening the app brings it back.
+    LifecycleResumeEffect(Unit) {
+        model.refreshOutside()
+        onPauseOrDispose {}
+    }
+
+    NodkinTheme {
+        if (state == null) return@NodkinTheme
+        CompositionLocalProvider(LocalTimeText provides rememberTimeText(state.clockFormat)) {
+            if (state.baby == null) {
+                Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { insets ->
+                    Box(Modifier.padding(insets)) { BabyForm(existing = null, onSave = model::saveBaby) }
+                }
+            } else {
+                Screens(state, model)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Screens(state: MainState, model: MainViewModel) {
+    val stack = rememberNavBackStack(Home)
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val res = LocalResources.current
+    val context = LocalContext.current
+    val words = LocalTimeText.current
+    val askForNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) model.refreshOutside()
+    }
+
+    // Opening the app during a sleep goes straight to the timer.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened && state.running != null) stack.add(Timer)
+        opened = true
+    }
+    // The sleep may be stopped from the notification while the timer is on screen.
+    LaunchedEffect(state.running == null) {
+        if (state.running == null) stack.removeAll { it is Timer }
+    }
+
+    fun back() {
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    fun openTimer() {
+        if (Timer !in stack) stack.add(Timer)
+    }
+
+    fun start() = model.start { result ->
+        if (result is SaveResult.Saved) {
+            openTimer()
+            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    fun stop(sleep: Sleep) = model.stop(sleep.id) { stopped ->
+        scope.launch {
+            val length = words.length(stopped.clockLength(stopped.end ?: stopped.start))
+            val answer = snackbar.showSnackbar(
+                message = res.getString(R.string.saved_length, length),
+                actionLabel = res.getString(R.string.undo),
+                duration = SnackbarDuration.Long,
+            )
+            if (answer == SnackbarResult.ActionPerformed) model.resume(stopped.id)
+        }
+    }
+
+    val top = stack.lastOrNull()
+    Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
+        // Sits above the big button, so it never hides it.
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 120.dp)) },
+        bottomBar = {
+            if (top is Home || top is Settings) {
+                BottomBar(onSettings = top is Settings, goHome = ::back, goSettings = { stack.add(Settings) })
+            }
+        },
+    ) { insets ->
+        NavDisplay(
+            backStack = stack,
+            onBack = ::back,
+            modifier = Modifier.padding(insets),
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
+            entryProvider = entryProvider {
+                entry<Home> {
+                    HomeScreen(
+                        state = state,
+                        onStart = ::start,
+                        onStop = ::stop,
+                        onOpenTimer = ::openTimer,
+                        onOpenSleep = { stack.add(EditSleep(it.id)) },
+                        onAddPast = { stack.add(EditSleep(null)) },
+                    )
+                }
+                entry<Timer> {
+                    state.running?.let { running ->
+                        TimerScreen(
+                            state = state,
+                            running = running,
+                            onStop = { stop(running) },
+                            onDiscard = { model.delete(running.id) },
+                            onSave = model::save,
+                            onOpenSleep = { stack.add(EditSleep(it.id)) },
+                            onSetWakeTime = { stack.add(EditSleep(running.id)) },
+                        )
+                    }
+                }
+                entry<EditSleep> { key ->
+                    EditScreen(
+                        sleepId = key.id,
+                        onDone = ::back,
+                        onOpenSleep = { if (it.isRunning) openTimer() else stack.add(EditSleep(it.id)) },
+                    )
+                }
+                entry<Settings> {
+                    val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+                    SettingsScreen(state, version, { stack.add(EditBaby) }, model::setClockFormat)
+                }
+                entry<EditBaby> {
+                    BabyForm(
+                        existing = state.baby,
+                        onSave = {
+                            model.saveBaby(it)
+                            back()
+                        },
+                        onCancel = ::back,
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun BottomBar(onSettings: Boolean, goHome: () -> Unit, goSettings: () -> Unit) {
+    Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
+        HorizontalDivider(color = NodkinColors.Line)
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            Tab(stringResource(R.string.nav_home), !onSettings, Modifier.weight(1f)) { if (onSettings) goHome() }
+            Tab(stringResource(R.string.nav_settings), onSettings, Modifier.weight(1f)) { if (!onSettings) goSettings() }
+        }
+    }
+}
+
+@Composable
+private fun Tab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick).heightIn(min = 72.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = if (selected) NodkinText.Small.copy(fontWeight = NodkinText.BodyBold.fontWeight) else NodkinText.Small,
+            color = if (selected) NodkinColors.Awake else NodkinColors.Quiet,
+        )
+    }
+}
