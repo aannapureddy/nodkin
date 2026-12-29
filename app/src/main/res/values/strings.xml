@@ -257,6 +257,43 @@
     <string name="shorter">5 minutes shorter</string>
     <string name="longer">5 minutes longer</string>
     <string name="your_data">Your data</string>
+    <string name="reports">Reports</string>
+    <plurals name="report_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="report_empty">Nothing logged in these days yet.</string>
+    <string name="accuracy">How close were the predictions?</string>
+    <string name="accuracy_too_few">This appears once there are at least 5 sleeps to compare.</string>
+    <string name="app_name_plain">Nodkin</string>
+    <string name="age_alone">Age alone</string>
+    <plurals name="minutes_off">
+        <item quantity="one">%1$d min off</item>
+        <item quantity="other">%1$d min off</item>
+    </plurals>
+    <string name="accuracy_text">Typical gap between the predicted and actual start of the next sleep.</string>
+    <plurals name="accuracy_inside">
+        <item quantity="one">%1$d of %2$d sleep began inside the %3$d-minute range.</item>
+        <item quantity="other">%1$d of %2$d sleeps began inside the %3$d-minute range.</item>
+    </plurals>
+    <string name="accuracy_caveat">Alerts nudge you to start naps on time, so this can look better than it is. Imported sleeps are compared with what Nodkin would have predicted.</string>
+    <string name="total_sleep">Total sleep, hours a day</string>
+    <string name="average_a_day">Average %1$s a day</string>
+    <string name="no_average_yet">The average appears after the first full day.</string>
+    <string name="nothing_logged_day">nothing logged</string>
+    <plurals name="total_and_naps">
+        <item quantity="one">%1$s, %2$d nap</item>
+        <item quantity="other">%1$s, %2$d naps</item>
+    </plurals>
+    <string name="naps_a_day">Naps a day</string>
+    <string name="average_nap">Average nap</string>
+    <string name="averages_note">Daily averages leave out today and days with nothing logged.</string>
+    <string name="not_yet">Not yet</string>
+    <string name="one_decimal" translatable="false">%1$.1f</string>
+    <string name="export_csv">Export a spreadsheet</string>
+    <string name="export_csv_detail">Every sleep as a CSV file. To change phones, use Back up.</string>
+    <string name="export_saved">Spreadsheet saved.</string>
+    <string name="export_failed">Couldn\'t save the spreadsheet. Try another folder.</string>
     <string name="back_up">Back up</string>
     <string name="back_up_never">No backup yet. Nodkin keeps your data only on this phone.</string>
     <string name="back_up_last">Last backup: %1$s</string>

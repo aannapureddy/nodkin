@@ -33,6 +33,9 @@ interface SleepDao {
     suspend fun byId(id: String): SleepEntity?
 
     @Query("SELECT * FROM sleep ORDER BY startMs")
+    fun watchAll(): Flow<List<SleepEntity>>
+
+    @Query("SELECT * FROM sleep ORDER BY startMs")
     suspend fun all(): List<SleepEntity>
 
     /** More than two weeks of sleeps, which is all the prediction looks at. */
@@ -98,6 +101,9 @@ interface ImportDao {
 interface PredictionDao {
     @Query("SELECT * FROM prediction WHERE sleepId = :sleepId")
     suspend fun bySleep(sleepId: String): PredictionEntity?
+
+    @Query("SELECT * FROM prediction ORDER BY wokeMs")
+    fun watchAll(): Flow<List<PredictionEntity>>
 
     @Query("SELECT * FROM prediction ORDER BY wokeMs")
     suspend fun all(): List<PredictionEntity>

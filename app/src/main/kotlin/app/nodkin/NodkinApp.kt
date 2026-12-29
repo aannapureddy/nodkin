@@ -10,6 +10,7 @@ import app.nodkin.data.ImportRepository
 import app.nodkin.data.NodkinDatabase
 import app.nodkin.data.PredictionRepository
 import app.nodkin.data.SettingsStore
+import app.nodkin.data.ReportRepository
 import app.nodkin.data.SleepRepository
 import app.nodkin.ui.TimeText
 import java.io.File
@@ -38,6 +39,7 @@ class NodkinApp : Application() {
     val predictions by lazy { PredictionRepository(db, settings, Clock.systemUTC()) }
     val imports by lazy { ImportRepository(db, Clock.systemUTC(), onChanged = { refresh(silently = true) }) }
 
+    val reports by lazy { ReportRepository(db, settings, Clock.systemUTC()) }
     val napAlerts by lazy { NapAlerts(this, Clock.systemUTC()) }
     private val refreshing = Mutex()
 
