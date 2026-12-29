@@ -1,5 +1,6 @@
 package app.nodkin.ui
 
+import android.content.Context
 import android.content.res.Resources
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
@@ -75,15 +76,7 @@ class TimeText(private val res: Resources, val is24Hour: Boolean, private val lo
 
     fun date(date: LocalDate): String = dateFormat.format(date)
 
-    fun length(length: Duration): String {
-        val hours = length.toHours().toInt()
-        val minutes = length.toMinutesPart()
-        return when {
-            hours == 0 -> res.getString(R.string.length_min, minutes)
-            minutes == 0 -> res.getString(R.string.length_h, hours)
-            else -> res.getString(R.string.length_h_min, hours, minutes)
-        }
-    }
+    fun length(length: Duration): String = length(res, length)
 
     /** The same length in full words, for screen readers. */
     fun spokenLength(length: Duration): String {
@@ -113,6 +106,30 @@ class TimeText(private val res: Resources, val is24Hour: Boolean, private val lo
         is Age.Weeks -> res.getQuantityString(R.plurals.age_weeks, age.count, age.count)
         is Age.Months -> res.getQuantityString(R.plurals.age_months, age.count, age.count)
     }
+
+    companion object {
+        fun length(res: Resources, length: Duration): String {
+            val hours = length.toHours().toInt()
+            val minutes = length.toMinutesPart()
+            return when {
+                hours == 0 -> res.getString(R.string.length_min, minutes)
+                minutes == 0 -> res.getString(R.string.length_h, hours)
+                else -> res.getString(R.string.length_h_min, hours, minutes)
+            }
+        }
+
+        /** The same words outside a screen, for notifications. */
+        fun of(context: Context, format: ClockFormat, zone: ZoneId = ZoneId.systemDefault()): TimeText {
+            val locale = context.resources.configuration.locales[0]
+            return TimeText(context.resources, is24Hour(context, format), locale, zone)
+        }
+
+        fun is24Hour(context: Context, format: ClockFormat): Boolean = when (format) {
+            ClockFormat.PHONE -> DateFormat.is24HourFormat(context)
+            ClockFormat.HOURS_12 -> false
+            ClockFormat.HOURS_24 -> true
+        }
+    }
 }
 
 val LocalTimeText = compositionLocalOf<TimeText> { error("No TimeText") }
@@ -122,10 +139,6 @@ fun rememberTimeText(format: ClockFormat, zone: ZoneId): TimeText {
     val context = LocalContext.current
     val res = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]
-    val is24Hour = when (format) {
-        ClockFormat.PHONE -> DateFormat.is24HourFormat(context)
-        ClockFormat.HOURS_12 -> false
-        ClockFormat.HOURS_24 -> true
-    }
+    val is24Hour = TimeText.is24Hour(context, format)
     return remember(res, is24Hour, locale, zone) { TimeText(res, is24Hour, locale, zone) }
 }

@@ -112,6 +112,9 @@ interface PredictionDao {
     @Query("UPDATE prediction SET actualMs = (SELECT MIN(startMs) FROM sleep WHERE startMs >= prediction.wokeMs)")
     suspend fun fillActualStarts()
 
+    @Query("UPDATE prediction SET alertedMs = :atMs WHERE sleepId = :sleepId")
+    suspend fun markAlerted(sleepId: String, atMs: Long)
+
     @Query("DELETE FROM prediction WHERE sleepId NOT IN (SELECT id FROM sleep)")
     suspend fun deleteOrphans()
 

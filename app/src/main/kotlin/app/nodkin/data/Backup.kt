@@ -1,6 +1,8 @@
 package app.nodkin.data
 
 import androidx.room.withTransaction
+import app.nodkin.core.alert.AlertSettings
+import app.nodkin.core.alert.QuietHours
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.SleepRules
@@ -8,7 +10,9 @@ import app.nodkin.core.sleep.SleepType
 import java.io.File
 import java.time.Clock
 import java.time.DateTimeException
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerializationException
@@ -29,6 +33,7 @@ data class BackupFile(
     val clockFormat: String? = null,
     val sleeps: List<BackupSleep>,
     val manualWindow: Int? = null,
+    val alerts: BackupAlerts? = null,
     val imports: List<BackupImport> = emptyList(),
     val predictions: List<BackupPrediction> = emptyList(),
 ) {
@@ -66,6 +71,9 @@ data class BackupSleep(
 )
 
 @Serializable
+data class BackupAlerts(val on: Boolean = true, val leadMinutes: Int = 15, val quietFrom: String? = null, val quietTo: String? = null)
+
+@Serializable
 data class BackupImport(val id: String, val at: String, val count: Int, val replaced: List<BackupSleep> = emptyList())
 
 @Serializable
@@ -89,6 +97,7 @@ data class CheckedBackup(
     val baby: Baby?,
     val clockFormat: ClockFormat?,
     val manualWindow: Int?,
+    val alerts: AlertSettings?,
     val sleeps: List<SleepEntity>,
     val imports: List<ImportEntity>,
     val predictions: List<PredictionEntity>,
@@ -118,10 +127,11 @@ class BackupRepository(
     suspend fun export(): String {
         val manualWindow = settings.manualWindow.first()
         val clockFormat = settings.clockFormat.first()
-        return db.withTransaction { json.encodeToString(BackupFile.serializer(), snapshot(clockFormat, manualWindow)) }
+        val alerts = settings.alerts.first()
+        return db.withTransaction { json.encodeToString(BackupFile.serializer(), snapshot(clockFormat, manualWindow, alerts)) }
     }
 
-    private suspend fun snapshot(clockFormat: ClockFormat, manualWindow: Int?): BackupFile {
+    private suspend fun snapshot(clockFormat: ClockFormat, manualWindow: Int?, alerts: AlertSettings): BackupFile {
         val baby = db.baby().get()
         return BackupFile(
             app = BackupFile.APP,
@@ -133,6 +143,7 @@ class BackupRepository(
             clockFormat = clockFormat.name,
             sleeps = db.sleeps().all().map { it.toBackup() },
             manualWindow = manualWindow,
+            alerts = BackupAlerts(alerts.on, alerts.lead.toMinutes().toInt(), alerts.quiet?.from?.toString(), alerts.quiet?.to?.toString()),
             imports = db.imports().all().map { it.toBackup() },
             predictions = db.predictions().all().map { it.toBackup() },
         )
@@ -160,6 +171,7 @@ class BackupRepository(
                     },
                     clockFormat = ClockFormat.entries.firstOrNull { it.name == file.clockFormat },
                     manualWindow = file.manualWindow?.also { require(it in ManualWindowMinutes) },
+                    alerts = file.alerts?.toModel(),
                     sleeps = sleeps,
                     imports = file.imports.map { it.toEntity() },
                     predictions = file.predictions.map { it.toEntity() }.distinctBy { it.sleepId },
@@ -211,6 +223,7 @@ class BackupRepository(
             db.predictions().putAll(backup.predictions)
         }
         settings.setManualWindow(backup.manualWindow)
+        backup.alerts?.let { settings.setAlerts(it) }
         backup.clockFormat?.let { settings.setClockFormat(it) }
         onChanged()
     }
@@ -275,6 +288,12 @@ internal object ReplacedSleeps {
     fun write(sleeps: List<SleepEntity>): String = Json.encodeToString(list, sleeps.map { it.toBackup() })
 
     fun read(text: String): List<SleepEntity> = Json.decodeFromString(list, text).map { it.toEntity() }
+}
+
+private fun BackupAlerts.toModel(): AlertSettings {
+    require(leadMinutes in 0..120)
+    val quiet = if (quietFrom != null && quietTo != null) QuietHours(LocalTime.parse(quietFrom), LocalTime.parse(quietTo)) else null
+    return AlertSettings(on, Duration.ofMinutes(leadMinutes.toLong()), quiet)
 }
 
 private fun ImportEntity.toBackup() =

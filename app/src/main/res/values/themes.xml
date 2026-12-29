@@ -3,6 +3,7 @@
     <color name="ground">#101614</color>
     <color name="icon_ground">#1B2421</color>
     <color name="sleep">#8CC7B9</color>
+    <color name="awake">#F4BE7E</color>
     <style name="Theme.Nodkin" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
         <item name="android:windowSplashScreenBackground">@color/ground</item>

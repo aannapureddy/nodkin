@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import app.nodkin.MainActivity
 import app.nodkin.R
 import app.nodkin.core.sleep.Sleep
+import java.time.Instant
 
 /**
  * The notification shown while a sleep is running. Android draws the counter from the start time,
@@ -19,7 +20,7 @@ import app.nodkin.core.sleep.Sleep
 class TimerNotification(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    fun show(running: Sleep?) {
+    fun show(running: Sleep?, now: Instant) {
         if (running == null) {
             manager.cancel(ID)
             return
@@ -46,12 +47,13 @@ class TimerNotification(private val context: Context) {
             StopTimerReceiver.intent(context, running.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val asking = running.isUnusuallyLong(now)
         manager.notify(
             ID,
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(R.string.timer_notification_title))
-                .setContentText(context.getString(R.string.timer_notification_text))
+                .setContentTitle(context.getString(if (asking) R.string.still_asleep_title else R.string.timer_notification_title))
+                .setContentText(context.getString(if (asking) R.string.still_asleep_notification else R.string.timer_notification_text))
                 .setWhen(running.start.toEpochMilli())
                 .setShowWhen(true)
                 .setUsesChronometer(true)

@@ -34,9 +34,31 @@ class StopTimerReceiver : BroadcastReceiver() {
     }
 }
 
+/** The nap alert's alarm. Runs before the first unlock too, so it touches nothing but [AlertStore]. */
+class NapAlertReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = context.nodkin.napAlerts.fire()
+}
+
+/** Sets the alarm again after a restart, even if the phone is never unlocked. */
+class LockedBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED) context.nodkin.napAlerts.rearm()
+    }
+}
+
+/** Handles Start nap on the alert. */
+class StartNapReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = runAsync { context.nodkin.sleeps.start() }
+}
+
+/** Turns the timer notification into the "still asleep?" question. */
+class LongSleepReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = runAsync { context.nodkin.refresh() }
+}
+
 /**
- * Puts the timer notification back after a restart or an app update, which clear it, and redraws it
- * after the phone's clock is changed, which would leave its counter wrong.
+ * Puts the timer notification and the alarm back after a restart or an app update, which clear
+ * them, and sets both again after the phone's clock or time zone is changed.
  */
 class RestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -44,6 +66,7 @@ class RestoreReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
             -> runAsync { context.nodkin.refresh() }
         }
     }

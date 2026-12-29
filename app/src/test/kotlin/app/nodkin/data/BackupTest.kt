@@ -4,11 +4,14 @@ import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.nodkin.core.alert.AlertSettings
+import app.nodkin.core.alert.QuietHours
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.SleepType
 import java.io.File
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -51,6 +54,8 @@ class BackupTest {
     private val import = ImportEntity("i", 50, 1, ReplacedSleeps.write(listOf(replaced)))
     private val prediction = PredictionEntity("a", 900_123, 900_200, 5_000_000, 4_900_000, 2_000_000, 5, 81.5, true, false, 6_000)
 
+    private val alerts = AlertSettings(on = false, lead = Duration.ofMinutes(20), quiet = QuietHours(LocalTime.of(19, 30), LocalTime.of(5, 0)))
+
     @Before
     fun open() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), NodkinDatabase::class.java).build()
@@ -67,6 +72,7 @@ class BackupTest {
         db.imports().putAll(listOf(import))
         db.predictions().putAll(listOf(prediction))
         settings.setManualWindow(95)
+        settings.setAlerts(alerts)
         settings.setClockFormat(ClockFormat.HOURS_24)
     }
 
@@ -86,6 +92,7 @@ class BackupTest {
         assertEquals(baby, db.baby().get()?.toModel())
         assertEquals(ClockFormat.HOURS_24, settings.clockFormat.first())
         assertEquals(95, settings.manualWindow.first())
+        assertEquals(alerts, settings.alerts.first())
         assertEquals(listOf(import), db.imports().all())
         assertEquals(listOf(prediction), db.predictions().all())
         assertEquals(2, changes)
