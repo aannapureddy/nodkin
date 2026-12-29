@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">Nodkin</string>
+
+    <!-- Times and lengths -->
+    <string name="range">%1$s to %2$s</string>
+    <string name="since_now">%1$s to now</string>
+    <string name="length_min">%1$d min</string>
+    <string name="length_h">%1$d h</string>
+    <string name="length_h_min">%1$d h %2$d min</string>
+    <plurals name="spoken_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="spoken_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+
+    <!-- Age -->
+    <string name="age_not_born">Not born yet</string>
+    <plurals name="age_days">
+        <item quantity="one">%1$d day old</item>
+        <item quantity="other">%1$d days old</item>
+    </plurals>
+    <plurals name="age_weeks">
+        <item quantity="one">%1$d week old</item>
+        <item quantity="other">%1$d weeks old</item>
+    </plurals>
+    <plurals name="age_months">
+        <item quantity="one">%1$d month old</item>
+        <item quantity="other">%1$d months old</item>
+    </plurals>
+
+    <!-- Home -->
+    <string name="awake_since">Awake since %1$s</string>
+    <string name="asleep_since">Asleep since %1$s</string>
+    <string name="last_sleep_ended">Last logged sleep ended</string>
+    <string name="no_sleeps_title">No sleeps yet</string>
+    <string name="no_sleeps_text">Tap the button when your baby falls asleep.</string>
+    <string name="cues_first">Your baby\'s sleepy cues come first.</string>
+    <string name="start_nap">Start nap</string>
+    <string name="start_night">Start night sleep</string>
+    <string name="baby_awake">Baby is awake</string>
+    <string name="open_timer">Fix the start or discard</string>
+    <string name="add_past">Add a past sleep</string>
+    <string name="nothing_today">Nothing logged today.</string>
+    <plurals name="naps_total">
+        <item quantity="one">%1$d nap, %2$s</item>
+        <item quantity="other">%1$d naps, %2$s</item>
+    </plurals>
+    <string name="row_night">Night</string>
+    <string name="saved_length">Saved, %1$s</string>
+    <string name="undo">Undo</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Timer -->
+    <!-- An ordinal, like "Chapter 4", so it has no plural. -->
+    <string name="nap_number" tools:ignore="PluralsCandidate">Nap %1$d today</string>
+    <string name="night_sleep">Night sleep</string>
+    <string name="started_earlier">Started earlier than you tapped?</string>
+    <string name="earlier_by">%1$d min</string>
+    <plurals name="earlier_by_spoken">
+        <item quantity="one">Move the start %1$d minute earlier</item>
+        <item quantity="other">Move the start %1$d minutes earlier</item>
+    </plurals>
+    <string name="set_time">Set time</string>
+    <string name="keeps_counting">Keeps counting if you close the app or restart the phone.</string>
+    <string name="discard_nap">Discard this nap</string>
+    <string name="discard_night">Discard this sleep</string>
+    <string name="discard_question">Discard this sleep?</string>
+    <string name="discard_text">It will be deleted, not saved.</string>
+    <string name="discard">Discard</string>
+    <string name="keep">Keep</string>
+    <string name="still_asleep_question">Still asleep?</string>
+    <string name="still_asleep_text">This one has run for %1$s. If your baby woke earlier, set when.</string>
+    <string name="still_asleep_yes">Still asleep</string>
+    <string name="set_wake_time">Set wake time</string>
+
+    <!-- Edit -->
+    <string name="edit_nap">Edit nap</string>
+    <string name="edit_night">Edit night sleep</string>
+    <string name="add_sleep">Add a sleep</string>
+    <string name="fell_asleep">Fell asleep</string>
+    <string name="woke_up">Woke up</string>
+    <string name="type">Type</string>
+    <string name="type_nap">Nap</string>
+    <string name="type_night">Night</string>
+    <string name="place">Place</string>
+    <string name="place_crib">Crib</string>
+    <string name="place_stroller">Stroller</string>
+    <string name="place_car">Car</string>
+    <string name="place_arms">In arms</string>
+    <string name="mood">Mood on waking</string>
+    <string name="mood_happy">Happy</string>
+    <string name="mood_calm">Calm</string>
+    <string name="mood_fussy">Fussy</string>
+    <string name="notes">Notes</string>
+    <string name="save_changes">Save changes</string>
+    <string name="save_sleep">Save sleep</string>
+    <string name="delete_sleep">Delete</string>
+    <string name="delete_question">Delete this sleep?</string>
+    <string name="delete_text">This can\'t be undone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="date_spoken">%1$s, date: %2$s</string>
+    <string name="time_spoken">%1$s, time: %2$s</string>
+
+    <!-- Problems -->
+    <string name="problem_end">The wake time is before the start. Change one of them.</string>
+    <string name="problem_future">That time hasn\'t happened yet. Choose an earlier one.</string>
+    <string name="problem_running">A sleep that started at %1$s is still running. Stop it first.</string>
+    <string name="problem_overlap">This overlaps the sleep from %1$s.</string>
+    <string name="fix_start">Start at %1$s</string>
+    <string name="fix_end">End at %1$s</string>
+    <string name="fix_other">Open the other sleep</string>
+
+    <!-- Setup and settings -->
+    <string name="welcome">Welcome to Nodkin</string>
+    <string name="welcome_text">Everything you enter stays on this phone.</string>
+    <string name="baby_name">Baby\'s name</string>
+    <string name="birth_date">Date of birth</string>
+    <string name="choose_date">Choose a date</string>
+    <string name="born_early">Born before 37 weeks</string>
+    <string name="due_date">Due date</string>
+    <string name="due_date_why">Age is counted from this date for babies born early.</string>
+    <string name="usual_wake">Usual wake time (optional)</string>
+    <string name="usual_bedtime">Usual bedtime (optional)</string>
+    <string name="not_set">Not set</string>
+    <string name="clear">Clear</string>
+    <string name="get_started">Get started</string>
+    <string name="settings">Settings</string>
+    <string name="baby">Baby</string>
+    <string name="save">Save</string>
+    <string name="clock">Clock</string>
+    <string name="clock_phone">Same as phone</string>
+    <string name="clock_12">12-hour</string>
+    <string name="clock_24">24-hour</string>
+    <string name="safe_sleep">Safe sleep guide</string>
+    <string name="safe_sleep_source">American Academy of Pediatrics, opens in your browser</string>
+    <string name="version">Version %1$s</string>
+
+    <!-- Notification -->
+    <string name="channel_timer">Running timer</string>
+    <string name="timer_notification_title">Baby is asleep</string>
+    <string name="timer_notification_text">Tap to open the timer.</string>
+    <string name="stop">Stop</string>
+</resources>
