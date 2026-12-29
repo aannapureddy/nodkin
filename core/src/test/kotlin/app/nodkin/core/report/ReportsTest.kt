@@ -1,5 +1,12 @@
 package app.nodkin.core.report
 
+import app.nodkin.core.feed.Amount
+import app.nodkin.core.feed.Contents
+import app.nodkin.core.feed.Feed
+import app.nodkin.core.feed.FeedKind
+import app.nodkin.core.feed.FeedTimer
+import app.nodkin.core.feed.Side
+import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.huckleberry.Csv
 import app.nodkin.core.predict.BabyFacts
 import app.nodkin.core.predict.PredictionConfig
@@ -102,11 +109,31 @@ class ReportsTest {
     fun `an exported file matches the records`() {
         val noted = sleeps[1].copy(place = Place.IN_ARMS, mood = Mood.HAPPY, notes = "a \"quote\", and\na second line", endZone = ZoneId.of("America/New_York"))
         val running = Sleep("r", at(20, "14:30"), zone)
-        val rows = Csv.rows(SleepCsv.write(listOf(running, noted, sleeps[0]), now))
-        assertEquals(listOf("Type", "Start", "End", "Minutes", "Start zone", "End zone", "Place", "Mood", "Notes"), rows[0])
-        assertEquals(listOf("Night", "2030-06-17 22:00", "2030-06-18 06:00", "480", zone.id, zone.id, "", "", ""), rows[1])
-        assertEquals(listOf("Nap", "2030-06-18 07:15", "2030-06-18 11:15", "60", zone.id, "America/New_York", "In arms", "Happy", noted.notes), rows[2])
-        assertEquals(listOf("Nap", "2030-06-20 14:30", "", "", zone.id, "", "", "", ""), rows[3])
+        val rows = Csv.rows(RecordsCsv.write(listOf(running, noted, sleeps[0]), emptyList(), now))
+        val feedColumns = listOf("Left minutes", "Right minutes", "Last side", "Amount", "Unit", "Contents")
+        val none = feedColumns.map { "" }
+        assertEquals(listOf("Type", "Start", "End", "Minutes", "Start zone", "End zone", "Place", "Mood", "Notes") + feedColumns, rows[0])
+        assertEquals(listOf("Night", "2030-06-17 22:00", "2030-06-18 06:00", "480", zone.id, zone.id, "", "", "") + none, rows[1])
+        assertEquals(listOf("Nap", "2030-06-18 07:15", "2030-06-18 11:15", "60", zone.id, "America/New_York", "In arms", "Happy", noted.notes) + none, rows[2])
+        assertEquals(listOf("Nap", "2030-06-20 14:30", "", "", zone.id, "", "", "", "") + none, rows[3])
         assertEquals(4, rows.size)
+    }
+
+    @Test
+    fun `an exported file has feeds in between, and leaves what isn't known empty`() {
+        fun min(minutes: Long) = Duration.ofMinutes(minutes)
+        val both = Feed("a", FeedKind.BREAST, at(18, "06:30"), zone, at(18, "06:50"), min(12), min(8), Side.RIGHT, notes = "sleepy")
+        val unknown = Feed("b", FeedKind.BREAST, at(18, "06:55"), zone)
+        val bottle = Feed("c", FeedKind.BOTTLE, at(18, "07:00"), zone, amount = Amount(3.5, VolumeUnit.OZ), contents = Contents.BREAST_MILK)
+        val running = FeedTimer.start("d", Side.LEFT, at(18, "07:05"), zone)
+        val rows = Csv.rows(RecordsCsv.write(sleeps.take(2), listOf(running, bottle, unknown, both), now))
+        assertEquals(listOf("Night", "Breast feed", "Breast feed", "Bottle", "Breast feed", "Nap"), rows.drop(1).map { it[0] })
+        assertEquals(
+            listOf("Breast feed", "2030-06-18 06:30", "2030-06-18 06:50", "20", zone.id, zone.id, "", "", "sleepy", "12", "8", "Right", "", "", ""),
+            rows[2],
+        )
+        assertEquals(listOf("", "", "", ""), rows[3].slice(listOf(2, 3, 9, 10)))
+        assertEquals(listOf("", "", "", "3.5", "oz", "Breast milk"), rows[4].drop(9))
+        assertEquals(listOf("", "", "", "", "", ""), rows[5].drop(9))
     }
 }

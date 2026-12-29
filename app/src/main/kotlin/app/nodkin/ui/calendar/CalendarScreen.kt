@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.nodkin.R
+import app.nodkin.core.feed.Feed
 import app.nodkin.core.sleep.Day
 import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
@@ -45,7 +46,7 @@ import app.nodkin.ui.theme.NodkinText
 import java.time.LocalDate
 
 @Composable
-fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onAdd: (Gap) -> Unit) {
+fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onOpenFeed: (Feed) -> Unit, onAdd: (Gap) -> Unit) {
     val model = viewModel<CalendarViewModel>()
     val now by rememberNow()
     val words = LocalTimeText.current
@@ -92,7 +93,8 @@ fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onAdd: (Gap) 
                 go(it)
             }
         } else {
-            DayView(days.single(), loaded, state.prediction, now, onOpenSleep, onAdd)
+            val feeds by remember(days) { model.feeds(days.single()) }.collectAsState(emptyList())
+            DayView(days.single(), loaded, feeds.takeIf { state.feeds.shown }, state.prediction, now, onOpenSleep, onOpenFeed, onAdd)
         }
     }
 }

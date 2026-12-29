@@ -72,6 +72,13 @@ interface FeedDao {
     @Query("SELECT * FROM feed ORDER BY startMs")
     suspend fun all(): List<FeedEntity>
 
+    /** A feed belongs to the day it started. */
+    @Query("SELECT * FROM feed WHERE startMs >= :fromMs AND startMs < :toMs ORDER BY startMs")
+    fun watchBetween(fromMs: Long, toMs: Long): Flow<List<FeedEntity>>
+
+    @Query("DELETE FROM feed WHERE importId = :importId")
+    suspend fun deleteImported(importId: String)
+
     @Insert
     suspend fun putAll(feeds: List<FeedEntity>)
 

@@ -115,4 +115,11 @@ class FeedRulesTest {
         assertEquals(Amount(0.0, VolumeUnit.ML), Amount(5.0, VolumeUnit.ML).plus(-1))
         assertEquals(Amount(3.5, VolumeUnit.OZ), Amount(3.0, VolumeUnit.OZ).plus(1))
     }
+
+    @Test
+    fun `feeds too close to label apart are grouped from the first of them`() {
+        val feeds = listOf("13:50", "13:00", "13:20", "13:26").map { bottle(it, null) }
+        val groups = feeds.startingTogether(min(25))
+        assertEquals(listOf(listOf("13:00", "13:20"), listOf("13:26", "13:50")), groups.map { group -> group.map { it.id } })
+    }
 }

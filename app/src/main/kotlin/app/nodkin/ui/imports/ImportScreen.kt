@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,17 +31,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.nodkin.R
+import app.nodkin.core.feed.Feed
+import app.nodkin.core.huckleberry.FeedImportProblem
+import app.nodkin.core.huckleberry.FeedPreview
 import app.nodkin.core.huckleberry.ImportPreview
 import app.nodkin.core.huckleberry.ImportProblem
 import app.nodkin.core.sleep.Sleep
-import app.nodkin.ui.BigNumber
 import app.nodkin.ui.Choices
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.MainButton
@@ -52,7 +61,10 @@ import java.time.ZoneId
 /** Shows everything an import would do before any of it is saved. */
 @Composable
 fun ImportScreen(model: ImportViewModel, onImport: () -> Unit, onCancel: () -> Unit) {
-    val preview = model.preview ?: return
+    val file = model.preview ?: return
+    val preview = file.sleeps
+    val sleeps = if (model.withSleeps) preview.sleeps else emptyList()
+    val feeds = if (model.withFeeds) file.feeds.feeds else emptyList()
     // Times are shown in the zone chosen for the file, so they match the file.
     val current = LocalTimeText.current
     val words = remember(current, preview.zone) { current.inZone(preview.zone) }
@@ -64,26 +76,50 @@ fun ImportScreen(model: ImportViewModel, onImport: () -> Unit, onCancel: () -> U
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             ScreenTitle(stringResource(R.string.import_title))
-            if (model.fileName.isNotEmpty()) Text(model.fileName, style = NodkinText.Small, color = NodkinColors.Quiet)
-            Total(preview, words)
-            Counts(preview)
-            Overlaps(preview, words, model::keepSecond)
-            Clashes(preview, words, model::useFile)
-            Problems(preview.problems, words)
+            val starts = (preview.sleeps.map { it.start } + file.feeds.feeds.map { it.start }).map { it.atZone(preview.zone).toLocalDate() }
+            val dates = if (starts.isEmpty()) null else words.dates(starts.min(), starts.max())
+            Text(listOfNotNull(model.fileName.ifEmpty { null }, dates).joinToString(), style = NodkinText.Small, color = NodkinColors.Quiet)
+            if (starts.isEmpty()) {
+                val old = preview.duplicates + file.feeds.duplicates > 0
+                Text(stringResource(if (old) R.string.import_nothing_new else R.string.import_nothing), style = NodkinText.BodyBold)
+            }
+            Column {
+                Kind(stringResource(R.string.import_sleeps), preview.sleeps.size, NodkinColors.Sleep, model.withSleeps) { model.withSleeps = it }
+                Kind(stringResource(R.string.feeds), file.feeds.feeds.size, NodkinColors.Feed, model.withFeeds) { model.withFeeds = it }
+            }
+            if (model.withFeeds) AboutFeeds(file.feeds, words)
+            if (model.withSleeps) {
+                Overlaps(preview, words, model::keepSecond)
+                Clashes(preview, words, model::useFile)
+                Problems(preview.problems, words)
+            }
+            Column {
+                CountRow(stringResource(R.string.import_duplicates), preview.duplicates + file.feeds.duplicates)
+                preview.skipped.forEach { (type, count) ->
+                    CountRow(stringResource(R.string.import_skipped, type.ifEmpty { stringResource(R.string.import_no_type) }), count, quiet = true)
+                }
+                HorizontalDivider(color = NodkinColors.Line)
+            }
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button) { choosingZone = true }.heightIn(min = 56.dp),
-                Arrangement.SpaceBetween,
+                Arrangement.spacedBy(16.dp),
                 Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.time_zone))
-                Text(zoneName(preview.zone), color = NodkinColors.Quiet)
+                Text(zoneName(preview.zone), Modifier.weight(1f), color = NodkinColors.Quiet, textAlign = TextAlign.End)
             }
         }
         Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-            val count = preview.sleeps.size
-            if (count > 0) {
+            if (sleeps.size + feeds.size > 0) {
                 Text(stringResource(R.string.import_undo_later), style = NodkinText.Small, color = NodkinColors.Quiet)
-                MainButton(pluralStringResource(R.plurals.import_button, count, count), onImport)
+                MainButton(
+                    when {
+                        feeds.isEmpty() -> pluralStringResource(R.plurals.import_button, sleeps.size, sleeps.size)
+                        sleeps.isEmpty() -> pluralStringResource(R.plurals.import_button_feeds, feeds.size, feeds.size)
+                        else -> stringResource(R.string.import_button_records, sleeps.size + feeds.size)
+                    },
+                    onImport,
+                )
             }
             OutlineButton(stringResource(R.string.cancel), onCancel, Modifier.fillMaxWidth())
         }
@@ -96,34 +132,65 @@ fun ImportScreen(model: ImportViewModel, onImport: () -> Unit, onCancel: () -> U
     }
 }
 
+/** Sleeps or feeds, with how many are new. Unchecking it leaves them out. */
 @Composable
-private fun Total(preview: ImportPreview, words: TimeText) {
-    val count = preview.sleeps.size
-    if (count == 0) {
-        Text(stringResource(if (preview.duplicates > 0) R.string.import_nothing_new else R.string.import_nothing), style = NodkinText.BodyBold)
-        return
-    }
-    fun date(sleep: Sleep) = words.shortDate(sleep.start.atZone(preview.zone).toLocalDate())
-    Column {
-        BigNumber(count.toString(), count.toString(), NodkinColors.Sleep, 84.sp)
-        Text(
-            pluralStringResource(R.plurals.import_range, count, date(preview.sleeps.first()), date(preview.sleeps.last())),
-            fontSize = 20.sp,
-            lineHeight = 28.sp,
+private fun Kind(name: String, count: Int, color: Color, chosen: Boolean, onChoose: (Boolean) -> Unit) {
+    HorizontalDivider(color = NodkinColors.Line)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = chosen && count > 0, enabled = count > 0, role = Role.Checkbox, onValueChange = onChoose)
+            .heightIn(min = 64.dp),
+        Arrangement.spacedBy(14.dp),
+        Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = chosen && count > 0,
+            onCheckedChange = null,
+            enabled = count > 0,
+            colors = CheckboxDefaults.colors(checkedColor = color, checkmarkColor = NodkinColors.Ground),
         )
+        Text(name, Modifier.weight(1f), fontSize = 20.sp)
+        Text(count.toString(), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = if (count > 0) color else NodkinColors.Quiet)
     }
 }
 
+/** What the file doesn't say, and what Nodkin does about it. */
 @Composable
-private fun Counts(preview: ImportPreview) {
-    Column {
-        CountRow(stringResource(R.string.import_naps), preview.naps)
-        CountRow(stringResource(R.string.import_nights), preview.nights)
-        CountRow(stringResource(R.string.import_duplicates), preview.duplicates)
-        preview.skipped.forEach { (type, count) ->
-            CountRow(stringResource(R.string.import_skipped, type.ifEmpty { stringResource(R.string.import_no_type) }), count, quiet = true)
+private fun AboutFeeds(feeds: FeedPreview, words: TimeText) {
+    @Composable
+    fun list(feeds: List<Feed>) = feeds.map { words.dayAndTime(it.start, it.zone) }.joinToString("\n")
+
+    val notes = buildList {
+        fun add(count: Int, title: Int, text: String) {
+            if (count > 0) add(Triple(count, title, text))
         }
-        HorizontalDivider(color = NodkinColors.Line)
+        add(feeds.orderNotRecorded, R.plurals.import_both_sides, stringResource(R.string.import_both_sides_text))
+        add(feeds.noSide, R.plurals.import_no_side, stringResource(R.string.import_no_side_text))
+        add(feeds.noAmount, R.plurals.import_no_amount, stringResource(R.string.import_no_amount_text))
+        add(feeds.overlapping.size, R.plurals.import_feeds_overlap, stringResource(R.string.import_feeds_overlap_text, list(feeds.overlapping)))
+        add(feeds.alreadyLogged.size, R.plurals.import_feeds_logged, stringResource(R.string.import_feeds_logged_text, list(feeds.alreadyLogged)))
+        val blank = stringResource(R.string.import_blank)
+        val problems = feeds.problems.map { problem ->
+            when (problem) {
+                is FeedImportProblem.BadTime ->
+                    stringResource(R.string.import_bad_time, problem.startText.ifEmpty { blank }, problem.endText.ifEmpty { blank })
+                is FeedImportProblem.EndBeforeStart -> stringResource(R.string.import_bad_order, problem.startText, problem.endText)
+                is FeedImportProblem.InTheFuture -> stringResource(R.string.import_feed_future, words.dayAndTime(problem.feed.start, problem.feed.zone))
+            }
+        }
+        add(problems.size, R.plurals.import_feeds_left_out, problems.joinToString("\n"))
+    }
+    if (notes.isEmpty()) return
+    Column {
+        Text(stringResource(R.string.import_about_feeds), Modifier.padding(bottom = 8.dp).semantics { heading() }, style = NodkinText.BodyBold, fontSize = 20.sp)
+        notes.forEach { (count, title, text) ->
+            HorizontalDivider(color = NodkinColors.Line)
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp).semantics(mergeDescendants = true) {}) {
+                Text(pluralStringResource(title, count, count), style = NodkinText.BodyBold)
+                Text(text, style = NodkinText.Small, color = NodkinColors.Quiet)
+            }
+        }
     }
 }
 

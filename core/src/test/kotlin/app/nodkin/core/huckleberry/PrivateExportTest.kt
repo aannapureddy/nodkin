@@ -1,5 +1,7 @@
 package app.nodkin.core.huckleberry
 
+import app.nodkin.core.feed.FeedKind
+import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.predict.BabyFacts
 import app.nodkin.core.predict.Outlook
 import app.nodkin.core.predict.Predictor
@@ -53,8 +55,29 @@ class PrivateExportTest {
     fun `rows are counted by type`() {
         assertEquals(number("rows.total"), file.rowCount)
         assertEquals(number("rows.Sleep"), file.sleeps.size)
-        for (type in listOf("Feed", "Diaper", "Pump")) assertEquals(number("rows.$type"), file.skipped[type])
-        assertEquals(number("import.skippedOther"), file.skipped.values.sum())
+        assertEquals(number("rows.Feed"), file.feeds.size)
+        for (type in listOf("Diaper", "Pump")) assertEquals(number("rows.$type"), file.skipped[type])
+        // Worked out when feeds were still skipped.
+        assertEquals(number("import.skippedOther"), file.skipped.values.sum() + file.feeds.size)
+    }
+
+    /** The expected values come from a separate script that shares no code with the app. */
+    @Test
+    fun `every feed is imported with the right totals`() {
+        val feeds = FeedImport.preview(file, zone, emptyList(), Instant.now())
+        val (bottles, breast) = feeds.feeds.partition { it.kind == FeedKind.BOTTLE }
+        assertTrue(feeds.problems.isEmpty())
+        assertEquals(number("feed.breast") to number("feed.bottle"), breast.size to bottles.size)
+        assertEquals(number("feed.leftMinutes"), breast.sumOf { it.left.toMinutes().toInt() })
+        assertEquals(number("feed.rightMinutes"), breast.sumOf { it.right.toMinutes().toInt() })
+        assertEquals(
+            listOf("feed.bothSides", "feed.noSide", "feed.noAmount").map(::number),
+            listOf(feeds.orderNotRecorded, feeds.noSide, feeds.noAmount),
+        )
+        fun total(unit: VolumeUnit) = bottles.mapNotNull { it.amount }.filter { it.unit == unit }.sumOf { it.value }
+        assertEquals(text("feed.ml").toDouble(), total(VolumeUnit.ML), 0.001)
+        assertEquals(text("feed.oz").toDouble(), total(VolumeUnit.OZ), 0.001)
+        assertEquals(0, FeedImport.preview(file, zone, feeds.feeds, Instant.now()).feeds.size)
     }
 
     @Test

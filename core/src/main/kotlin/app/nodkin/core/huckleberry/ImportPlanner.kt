@@ -6,9 +6,7 @@ import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepRules
 import app.nodkin.core.sleep.SleepType
-import java.time.Duration
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -68,7 +66,7 @@ object ImportPlanner {
     ): ImportPreview {
         val problems = mutableListOf<ImportProblem>()
         val valid = file.sleeps.mapNotNull { row ->
-            val times = row.times(zone)
+            val times = FileTimes.of(row.start, row.end, row.duration, zone)
             when {
                 times == null -> null.also { problems += ImportProblem.BadTime(row.startText, row.endText) }
                 times.second <= times.first ->
@@ -137,22 +135,6 @@ object ImportPlanner {
         val otherEnd = other.end ?: return false
         return start <= other.start && otherEnd <= myEnd
     }
-
-    private fun FileSleep.times(zone: ZoneId): Pair<Instant, Instant>? {
-        val starts = start?.instants(zone).orEmpty()
-        val ends = end?.instants(zone).orEmpty()
-        val options = starts.flatMap { from -> ends.map { to -> from to to } }
-        if (options.size <= 1) return options.firstOrNull()
-        // A time that happened twice, as the clocks went back. The logged duration says which was meant.
-        val logged = duration
-        return options.filter { it.second > it.first }.minByOrNull { (from, to) ->
-            if (logged == null) 0L else Duration.between(from, to).minus(logged).abs().toMinutes()
-        } ?: options.first()
-    }
-
-    /** One moment normally, two when the clocks went back over it, none when they skipped it. */
-    private fun LocalDateTime.instants(zone: ZoneId): List<Instant> =
-        zone.rules.getValidOffsets(this).map { toInstant(it) }
 
     private fun FileSleep.toSleep(start: Instant, end: Instant, zone: ZoneId, now: Instant): Sleep {
         val knownPlace = Places[place.lowercase()]

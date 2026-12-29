@@ -1,10 +1,11 @@
 package app.nodkin.data
 
+import androidx.room.withTransaction
 import app.nodkin.core.predict.PredictionConfig
+import app.nodkin.core.report.RecordsCsv
 import app.nodkin.core.report.Report
 import app.nodkin.core.report.Reports
 import app.nodkin.core.report.ShownEstimate
-import app.nodkin.core.report.SleepCsv
 import app.nodkin.core.sleep.Day
 import java.time.Clock
 import java.time.Duration
@@ -29,6 +30,9 @@ class ReportRepository(private val db: NodkinDatabase, private val settings: Set
             }
         }.flowOn(Dispatchers.Default)
 
-    /** Every sleep as a spreadsheet. The mark at the front tells Excel that it is Unicode. */
-    suspend fun csv(): String = "\uFEFF" + SleepCsv.write(db.sleeps().all().map { it.toModel() }, clock.instant())
+    /** Every sleep and feed as a spreadsheet. The mark at the front tells Excel that it is Unicode. */
+    suspend fun csv(): String {
+        val (sleeps, feeds) = db.withTransaction { db.sleeps().all() to db.feeds().all() }
+        return "\uFEFF" + RecordsCsv.write(sleeps.map { it.toModel() }, feeds.map { it.toModel() }, clock.instant())
+    }
 }

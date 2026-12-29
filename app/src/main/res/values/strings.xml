@@ -89,29 +89,42 @@
     <string name="no_naps">No naps</string>
     <string name="add_between">Add a sleep, %1$s</string>
 
+    <string name="likely">Likely %1$s</string>
+    <string name="lane_sleep">Sleep</string>
+    <string name="lane_side_length">%1$s %2$s</string>
+    <string name="lane_left">L %1$s</string>
+    <string name="lane_right">R %1$s</string>
+    <string name="lane_under_a_minute">&lt;1</string>
+    <string name="lane_no_side">No side</string>
+    <plurals name="feeds_together">
+        <item quantity="one">%1$d feed</item>
+        <item quantity="other">%1$d feeds</item>
+    </plurals>
+    <string name="feeds_together_spoken" tools:ignore="PluralsCandidate">%1$d feeds from %2$s</string>
+    <string name="close">Close</string>
     <string name="likely_around">Likely around %1$s</string>
 
     <!-- Import -->
     <string name="import_huckleberry">Import from Huckleberry</string>
-    <string name="import_detail">Bring in past sleeps from a CSV export</string>
+    <string name="import_detail">Bring in past sleeps and feeds from a CSV export</string>
     <string name="import_undo">Undo the last import</string>
-    <plurals name="import_undo_detail">
-        <item quantity="one">%1$d sleep. %2$s</item>
-        <item quantity="other">%1$d sleeps. %2$s</item>
+    <plurals name="import_sleep_count">
+        <item quantity="one">%1$d sleep</item>
+        <item quantity="other">%1$d sleeps</item>
     </plurals>
+    <plurals name="import_feed_count">
+        <item quantity="one">%1$d feed</item>
+        <item quantity="other">%1$d feeds</item>
+    </plurals>
+    <string name="import_both_counts">%1$s and %2$s</string>
+    <string name="import_undo_detail">%1$s. %2$s</string>
     <string name="import_undo_question">Undo this import?</string>
-    <string name="import_undo_text">Every sleep it added will be deleted, including any you edited since. Sleeps it replaced come back.</string>
+    <string name="import_undo_text">Everything it added will be deleted, including anything you edited since. Sleeps it replaced come back.</string>
     <string name="import_undo_yes">Undo import</string>
     <string name="import_undone">Import undone</string>
     <string name="import_title">Check before importing</string>
-    <plurals name="import_range" tools:ignore="ImpliedQuantity">
-        <item quantity="one">sleep to import, %1$s</item>
-        <item quantity="other">sleeps to import, %1$s to %2$s</item>
-    </plurals>
-    <string name="import_nothing">No sleeps to import from this file.</string>
-    <string name="import_nothing_new">Nothing new. These sleeps are already in Nodkin.</string>
-    <string name="import_naps">Naps</string>
-    <string name="import_nights">Night sleeps</string>
+    <string name="import_nothing">No sleeps or feeds to import from this file.</string>
+    <string name="import_nothing_new">Nothing new. Everything here is already in Nodkin.</string>
     <string name="import_duplicates">Already in Nodkin</string>
     <string name="import_skipped">%1$s, skipped</string>
     <string name="import_no_type">No type</string>
@@ -132,18 +145,52 @@
     <string name="import_inside">%1$s, %2$s sits inside a longer sleep, %3$s. We kept the longer one.</string>
     <string name="time_zone">Time zone</string>
     <string name="find_city">Find a city</string>
+    <string name="import_sleeps">Sleeps</string>
+    <string name="import_about_feeds">About these feeds</string>
+    <plurals name="import_both_sides">
+        <item quantity="one">%1$d used both sides</item>
+        <item quantity="other">%1$d used both sides</item>
+    </plurals>
+    <string name="import_both_sides_text">The file doesn\'t say which side was last. We\'ll show “Order not recorded.”</string>
+    <plurals name="import_no_side">
+        <item quantity="one">%1$d has no side</item>
+        <item quantity="other">%1$d have no side</item>
+    </plurals>
+    <string name="import_no_side_text">They count as feeds, but not in your last 3 sides.</string>
+    <plurals name="import_no_amount">
+        <item quantity="one">%1$d bottle has no amount</item>
+        <item quantity="other">%1$d bottles have no amount</item>
+    </plurals>
+    <string name="import_no_amount_text">You can add it later.</string>
+    <plurals name="import_feeds_overlap">
+        <item quantity="one">%1$d overlaps another feed</item>
+        <item quantity="other">%1$d overlap another feed</item>
+    </plurals>
+    <string name="import_feeds_overlap_text">We\'ll keep them all:\n%1$s</string>
+    <plurals name="import_feeds_logged">
+        <item quantity="one">%1$d is already logged in Nodkin</item>
+        <item quantity="other">%1$d are already logged in Nodkin</item>
+    </plurals>
+    <string name="import_feeds_logged_text">We\'ll keep yours and leave out the file\'s:\n%1$s</string>
+    <plurals name="import_feeds_left_out">
+        <item quantity="one">%1$d feed left out</item>
+        <item quantity="other">%1$d feeds left out</item>
+    </plurals>
+    <string name="import_feed_future">%1$s is in the future. Check the time zone.</string>
+    <plurals name="import_button_feeds">
+        <item quantity="one">Import %1$d feed</item>
+        <item quantity="other">Import %1$d feeds</item>
+    </plurals>
+    <string name="import_button_records" tools:ignore="PluralsCandidate">Import %1$d records</string>
     <string name="import_undo_later">You can undo this import later.</string>
     <plurals name="import_button">
         <item quantity="one">Import %1$d sleep</item>
         <item quantity="other">Import %1$d sleeps</item>
     </plurals>
-    <plurals name="imported">
-        <item quantity="one">Imported %1$d sleep</item>
-        <item quantity="other">Imported %1$d sleeps</item>
-    </plurals>
+    <string name="imported">Imported %1$s</string>
     <string name="not_huckleberry">That file isn\'t a Huckleberry export. Nothing was changed.</string>
     <string name="file_unreadable">That file couldn\'t be opened. Nothing was changed.</string>
-    <string name="import_changed">Your sleeps changed while this was open. Check again, then import.</string>
+    <string name="import_changed">Your records changed while this was open. Check again, then import.</string>
 
     <!-- Timer -->
     <!-- An ordinal, like "Chapter 4", so it has no plural. -->
@@ -410,7 +457,7 @@
     <string name="not_yet">Not yet</string>
     <string name="one_decimal" translatable="false">%1$.1f</string>
     <string name="export_csv">Export a spreadsheet</string>
-    <string name="export_csv_detail">Every sleep as a CSV file. To change phones, use Back up.</string>
+    <string name="export_csv_detail">Every sleep and feed as a CSV file. To change phones, use Back up.</string>
     <string name="export_saved">Spreadsheet saved.</string>
     <string name="export_failed">Couldn\'t save the spreadsheet. Try another folder.</string>
     <string name="back_up">Back up</string>

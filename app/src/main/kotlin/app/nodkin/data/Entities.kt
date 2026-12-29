@@ -40,6 +40,8 @@ data class ImportEntity(
     val count: Int,
     /** Sleeps the parent chose to replace, as JSON, to put back on undo. */
     val replaced: String,
+    /** [count] is only the sleeps. */
+    @ColumnInfo(defaultValue = "0") val feedCount: Int = 0,
 )
 
 /**

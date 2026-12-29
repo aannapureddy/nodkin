@@ -7,8 +7,8 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.1 to 0.5 | Nap log and timer, estimates, alerts, import, reports, backup | Done |
 | 0.5.1 | Huckleberry import offered during setup | Done |
 | 0.6.0 | Feeds: last 3 sides, timer, bottles, notification, backup | Done |
-| 0.7.0 | Feed history: Huckleberry import, calendar lane, spreadsheet export | Next |
-| 0.8.0 | Seven-day feed report | Planned |
+| 0.7.0 | Feed history: Huckleberry import, calendar lane, spreadsheet export | Done |
+| 0.8.0 | Seven-day feed report | Next |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## Rules for feeds
@@ -25,4 +25,6 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - A running feed keeps every timed stretch. A finished one keeps only the minutes per side and the last side.
 - Bottle amounts keep the unit they were entered in, so 3.5 oz never turns into 3.49.
 - `FeedRepository` is the only way to change feeds. It refreshes the feed notification and nothing else.
+- An imported feed that used both sides has no last side, because the file doesn't say.
+- Importing a file again adds only what is missing, even after edits. A feed logged in both apps keeps Nodkin's version: breast feeds that overlap, or bottles within 5 minutes.
 - A backup with feeds is marked format 2. Older versions refuse it rather than drop the feeds. Older backups still open.

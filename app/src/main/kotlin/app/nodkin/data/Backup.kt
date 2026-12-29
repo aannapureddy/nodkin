@@ -88,7 +88,7 @@ data class BackupSleep(
 data class BackupAlerts(val on: Boolean = true, val leadMinutes: Int = 15, val quietFrom: String? = null, val quietTo: String? = null)
 
 @Serializable
-data class BackupImport(val id: String, val at: String, val count: Int, val replaced: List<BackupSleep> = emptyList())
+data class BackupImport(val id: String, val at: String, val count: Int, val replaced: List<BackupSleep> = emptyList(), val feeds: Int = 0)
 
 @Serializable
 data class BackupPrediction(
@@ -415,10 +415,10 @@ private fun BackupFeed.toModel(): Feed {
 }
 
 private fun ImportEntity.toBackup() =
-    BackupImport(id, text(atMs), count, ReplacedSleeps.read(replaced).map { it.toBackup() })
+    BackupImport(id, text(atMs), count, ReplacedSleeps.read(replaced).map { it.toBackup() }, feedCount)
 
 private fun BackupImport.toEntity() =
-    ImportEntity(id, ms(at), count, ReplacedSleeps.write(replaced.map { it.toEntity() }))
+    ImportEntity(id, ms(at), count, ReplacedSleeps.write(replaced.map { it.toEntity() }), feeds)
 
 private fun PredictionEntity.toBackup() = BackupPrediction(
     sleepId = sleepId,

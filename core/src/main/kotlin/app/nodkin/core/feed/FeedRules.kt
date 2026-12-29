@@ -88,6 +88,16 @@ object FeedRules {
     }
 }
 
+/** Groups feeds that start less than [apart] after the first of their group, oldest first. */
+fun List<Feed>.startingTogether(apart: Duration): List<List<Feed>> {
+    val groups = mutableListOf<MutableList<Feed>>()
+    for (feed in sortedBy { it.start }) {
+        val group = groups.lastOrNull()
+        if (group != null && Duration.between(group.first().start, feed.start) < apart) group += feed else groups += mutableListOf(feed)
+    }
+    return groups
+}
+
 /** One line of the last sides on Home. */
 sealed interface SideRow {
     val feed: Feed

@@ -42,6 +42,10 @@ class FeedRepository(
     val recentBreast: Flow<List<Feed>> = dao.watchRecentBreast().map { rows -> rows.map { it.toModel() } }
     val lastBottle: Flow<Feed?> = dao.watchLastBottle().map { it?.toModel() }
 
+    /** Every feed that started in a stretch of time, oldest first. */
+    fun between(from: Instant, to: Instant): Flow<List<Feed>> =
+        dao.watchBetween(from.toEpochMilli(), to.toEpochMilli()).map { rows -> rows.map { it.toModel() } }
+
     suspend fun currentlyRunning(): Feed? = dao.running()?.toModel()
 
     suspend fun byId(id: String): Feed? = dao.byId(id)?.toModel()

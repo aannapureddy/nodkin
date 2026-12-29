@@ -4,12 +4,16 @@ import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.nodkin.core.feed.Feed
+import app.nodkin.core.feed.FeedKind
+import app.nodkin.core.feed.FeedSource
 import app.nodkin.core.huckleberry.HuckleberryFile
 import app.nodkin.core.huckleberry.ImportChoices
 import app.nodkin.core.predict.Outlook
 import app.nodkin.core.sleep.Sleep
 import java.io.File
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -117,12 +121,12 @@ class PredictionAndImportTest {
     fun `an import saves once and can be undone`() = runTest {
         setUp()
         val file = file("05:00,2030-05-01 06:00,01:00", "07:00,2030-05-01 08:00,01:00")
-        assertTrue(imports.save(imports.preview(file, zone, ImportChoices())))
+        assertTrue(imports.save(imports.preview(file, zone, ImportChoices()), withSleeps = true, withFeeds = true))
         assertEquals(3, db.sleeps().all().size)
 
         val again = imports.preview(file, zone, ImportChoices())
-        assertEquals(2 to 0, again.duplicates to again.sleeps.size)
-        assertFalse(imports.save(again))
+        assertEquals(2 to 0, again.sleeps.duplicates to again.sleeps.sleeps.size)
+        assertFalse(imports.save(again, withSleeps = true, withFeeds = true))
 
         val import = checkNotNull(imports.latest.first())
         assertEquals(2, import.count)
@@ -136,8 +140,8 @@ class PredictionAndImportTest {
         setUp()
         val before = db.sleeps().all()
         val file = file("08:55,2030-05-01 09:50,00:55")
-        val clash = imports.preview(file, zone, ImportChoices()).clashes.single()
-        assertTrue(imports.save(imports.preview(file, zone, ImportChoices(useFile = setOf(clash.key)))))
+        val clash = imports.preview(file, zone, ImportChoices()).sleeps.clashes.single()
+        assertTrue(imports.save(imports.preview(file, zone, ImportChoices(useFile = setOf(clash.key))), withSleeps = true, withFeeds = true))
         assertEquals(at("08:55").toEpochMilli(), db.sleeps().all().single().startMs)
         imports.undo(checkNotNull(imports.latest.first()).id)
         assertEquals(before, db.sleeps().all())
@@ -149,7 +153,52 @@ class PredictionAndImportTest {
         val preview = imports.preview(file("05:00,2030-05-01 06:00,01:00", "07:00,2030-05-01 08:00,01:00"), zone, ImportChoices())
         sleeps.save(Sleep("late", at("07:30"), zone, at("07:45"), zone))
         val before = db.sleeps().all()
-        assertFalse(imports.save(preview))
+        assertFalse(imports.save(preview, withSleeps = true, withFeeds = true))
         assertEquals(before, db.sleeps().all())
+    }
+
+    private fun mixed() = checkNotNull(
+        HuckleberryFile.read(
+            """
+            Type,Start,End,Duration,Start Condition,Start Location,End Condition
+            Sleep,2030-05-01 05:00,2030-05-01 06:00,01:00,,,
+            Feed,2030-05-01 06:10,2030-05-01 06:30,00:20,00:08R,Breast,00:12L
+            Feed,2030-05-01 07:00,,,Formula,Bottle,3oz
+            """.trimIndent(),
+        ),
+    )
+
+    private suspend fun load(withSleeps: Boolean, withFeeds: Boolean) =
+        imports.save(imports.preview(mixed(), zone, ImportChoices()), withSleeps, withFeeds)
+
+    @Test
+    fun `26 - sleeps first and feeds later adds no duplicate sleeps`() = runTest {
+        assertTrue(load(withSleeps = true, withFeeds = false))
+        assertEquals(1 to 0, db.sleeps().all().size to db.feeds().all().size)
+        now += Duration.ofMinutes(1)
+        assertTrue(load(withSleeps = true, withFeeds = true))
+        assertEquals(1 to 2, db.sleeps().all().size to db.feeds().all().size)
+        val import = checkNotNull(imports.latest.first())
+        assertEquals(0 to 2, import.count to import.feedCount)
+        assertFalse("nothing new", load(withSleeps = true, withFeeds = true))
+    }
+
+    @Test
+    fun `25 - undo removes only the imported feeds`() = runTest {
+        val mine = Feed("mine", FeedKind.BOTTLE, at("09:00"), zone, source = FeedSource.TYPED).toEntity()
+        db.feeds().put(mine)
+        assertTrue(load(withSleeps = false, withFeeds = true))
+        assertEquals(3 to 0, db.feeds().all().size to db.sleeps().all().size)
+        imports.undo(checkNotNull(imports.latest.first()).id)
+        assertEquals(listOf(mine), db.feeds().all())
+    }
+
+    @Test
+    fun `no feeds are saved when feeds changed after the preview`() = runTest {
+        val preview = imports.preview(mixed(), zone, ImportChoices())
+        db.feeds().put(Feed("late", FeedKind.BOTTLE, at("07:01"), zone).toEntity())
+        assertFalse(imports.save(preview, withSleeps = true, withFeeds = true))
+        assertEquals(1 to 0, db.feeds().all().size to db.sleeps().all().size)
+        assertTrue("sleeps don't depend on feeds", imports.save(preview, withSleeps = true, withFeeds = false))
     }
 }

@@ -80,6 +80,26 @@ class TimeText(private val res: Resources, val is24Hour: Boolean, private val lo
 
     fun date(date: LocalDate): String = dateFormat.format(date)
 
+    /** "December 7" or "December 1 to 12", in the short form used in lists. */
+    fun dates(from: LocalDate, to: LocalDate): String =
+        if (from == to) shortDate(from) else res.getString(R.string.range, shortDate(from), shortDate(to))
+
+    fun dayAndTime(at: Instant, zone: ZoneId): String {
+        val local = at.atZone(zone)
+        return res.getString(R.string.day_and_time, shortDate(local.toLocalDate()), time(local.toLocalTime()))
+    }
+
+    /** "48 sleeps and 84 feeds", leaving out what there is none of. */
+    fun records(sleeps: Int, feeds: Int): String {
+        val sleepText = res.getQuantityString(R.plurals.import_sleep_count, sleeps, sleeps)
+        val feedText = res.getQuantityString(R.plurals.import_feed_count, feeds, feeds)
+        return when {
+            feeds == 0 -> sleepText
+            sleeps == 0 -> feedText
+            else -> res.getString(R.string.import_both_counts, sleepText, feedText)
+        }
+    }
+
     fun length(length: Duration): String = length(res, length)
 
     /** The same length in full words, for screen readers. */
