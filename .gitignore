@@ -1,0 +1,24 @@
+# Private: never commit
+private-fixtures/
+*.csv
+!core/src/test/resources/invented-huckleberry.csv
+*.jks
+*.keystore
+*.p12
+signing.properties
+local.properties
+nodkin-backup*.json
+
+# Build output
+.gradle/
+build/
+.kotlin/
+captures/
+.cxx/
+*.apk
+*.aab
+
+# Editors and OS
+.idea/
+*.iml
+.DS_Store
