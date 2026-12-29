@@ -1,0 +1,95 @@
+package app.nodkin.ui.edit
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.sleep.SleepProblem
+import app.nodkin.core.sleep.SleepType
+import app.nodkin.data.SaveResult
+import app.nodkin.nodkin
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import kotlinx.coroutines.launch
+
+class EditViewModel(app: Application) : AndroidViewModel(app) {
+    private val sleeps = app.nodkin.sleeps
+    private var typeChosen = false
+
+    var draft by mutableStateOf<Sleep?>(null)
+        private set
+    var problem by mutableStateOf<SleepProblem?>(null)
+        private set
+
+    fun load(id: String?, onMissing: () -> Unit) {
+        if (draft != null) return
+        viewModelScope.launch {
+            if (id == null) {
+                val zone = ZoneId.systemDefault()
+                val end = Instant.now().truncatedTo(ChronoUnit.MINUTES)
+                draft = Sleep(
+                    id = UUID.randomUUID().toString(),
+                    start = end.minus(Duration.ofMinutes(30)),
+                    startZone = zone,
+                    end = end,
+                    endZone = zone,
+                    createdAt = Instant.now(),
+                )
+            } else {
+                val sleep = sleeps.byId(id)
+                typeChosen = true
+                // A running sleep opened here is being given its wake time.
+                draft = if (sleep != null && sleep.isRunning) {
+                    sleep.copy(end = Instant.now().truncatedTo(ChronoUnit.MINUTES), endZone = ZoneId.systemDefault())
+                } else {
+                    sleep
+                }
+                if (sleep == null) onMissing()
+            }
+        }
+    }
+
+    fun change(sleep: Sleep) {
+        draft = sleep
+        problem = null
+    }
+
+    fun setStart(at: Instant) {
+        val old = draft ?: return
+        // For a new sleep, the nap or night guess follows the start until the parent picks one.
+        change(old.copy(start = at, type = if (typeChosen) old.type else SleepType.guess(at, old.startZone)))
+    }
+
+    fun setEnd(at: Instant) {
+        draft?.let { change(it.copy(end = at)) }
+    }
+
+    fun setType(type: SleepType) {
+        typeChosen = true
+        draft?.let { change(it.copy(type = type)) }
+    }
+
+    fun save(onSaved: () -> Unit) {
+        val sleep = draft ?: return
+        viewModelScope.launch {
+            when (val result = sleeps.save(sleep)) {
+                is SaveResult.Saved -> onSaved()
+                is SaveResult.Rejected -> problem = result.problem
+            }
+        }
+    }
+
+    fun delete(onDeleted: () -> Unit) {
+        val sleep = draft ?: return
+        viewModelScope.launch {
+            sleeps.delete(sleep.id)
+            onDeleted()
+        }
+    }
+}

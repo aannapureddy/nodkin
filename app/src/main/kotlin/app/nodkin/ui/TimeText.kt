@@ -1,0 +1,109 @@
+package app.nodkin.ui
+
+import android.content.res.Resources
+import android.text.format.DateFormat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import app.nodkin.R
+import app.nodkin.core.sleep.Age
+import app.nodkin.core.sleep.Sleep
+import app.nodkin.data.ClockFormat
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Turns times and lengths into words, following the clock setting. */
+class TimeText(private val res: Resources, val is24Hour: Boolean, locale: Locale) {
+    private val timeFormat = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a", locale)
+    private val shortTimeFormat = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm", locale)
+    private val dayFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEE MMM d"), locale)
+    private val dateFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMM d yyyy"), locale)
+
+    fun time(time: LocalTime): String = timeFormat.format(time)
+
+    fun time(at: Instant, zone: ZoneId): String = time(at.atZone(zone).toLocalTime())
+
+    /** "12:50 to 2:05 PM", or "11:30 AM to 12:10 PM" when the halves of the day differ. */
+    fun range(from: Instant, fromZone: ZoneId, to: Instant, toZone: ZoneId): String {
+        val start = from.atZone(fromZone).toLocalTime()
+        val end = to.atZone(toZone).toLocalTime()
+        val sameHalf = (start.hour < 12) == (end.hour < 12)
+        val first = if (sameHalf) shortTimeFormat.format(start) else time(start)
+        return res.getString(R.string.range, first, time(end))
+    }
+
+    fun span(sleep: Sleep): String {
+        val end = sleep.end ?: return res.getString(R.string.since_now, time(sleep.start, sleep.startZone))
+        return range(sleep.start, sleep.startZone, end, sleep.endZone ?: sleep.startZone)
+    }
+
+    fun day(date: LocalDate, today: LocalDate): String = when (date) {
+        today -> res.getString(R.string.today)
+        today.minusDays(1) -> res.getString(R.string.yesterday)
+        else -> dayFormat.format(date)
+    }
+
+    fun date(date: LocalDate): String = dateFormat.format(date)
+
+    fun length(length: Duration): String {
+        val hours = length.toHours().toInt()
+        val minutes = length.toMinutesPart()
+        return when {
+            hours == 0 -> res.getString(R.string.length_min, minutes)
+            minutes == 0 -> res.getString(R.string.length_h, hours)
+            else -> res.getString(R.string.length_h_min, hours, minutes)
+        }
+    }
+
+    /** The same length in full words, for screen readers. */
+    fun spokenLength(length: Duration): String {
+        val hours = length.toHours().toInt()
+        val minutes = length.toMinutesPart()
+        val spokenMinutes = res.getQuantityString(R.plurals.spoken_minutes, minutes, minutes)
+        if (hours == 0) return spokenMinutes
+        val spokenHours = res.getQuantityString(R.plurals.spoken_hours, hours, hours)
+        return if (minutes == 0) spokenHours else "$spokenHours $spokenMinutes"
+    }
+
+    /** "34:12", or "1:04:12" from an hour. */
+    fun stopwatch(length: Duration): String {
+        val hours = length.toHours()
+        val minutes = length.toMinutesPart()
+        val seconds = length.toSecondsPart()
+        return if (hours == 0L) {
+            String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+        } else {
+            String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+        }
+    }
+
+    fun age(age: Age): String = when (age) {
+        Age.NotBornYet -> res.getString(R.string.age_not_born)
+        is Age.Days -> res.getQuantityString(R.plurals.age_days, age.count, age.count)
+        is Age.Weeks -> res.getQuantityString(R.plurals.age_weeks, age.count, age.count)
+        is Age.Months -> res.getQuantityString(R.plurals.age_months, age.count, age.count)
+    }
+}
+
+val LocalTimeText = compositionLocalOf<TimeText> { error("No TimeText") }
+
+@Composable
+fun rememberTimeText(format: ClockFormat): TimeText {
+    val context = LocalContext.current
+    val res = LocalResources.current
+    val locale = LocalConfiguration.current.locales[0]
+    val is24Hour = when (format) {
+        ClockFormat.PHONE -> DateFormat.is24HourFormat(context)
+        ClockFormat.HOURS_12 -> false
+        ClockFormat.HOURS_24 -> true
+    }
+    return remember(res, is24Hour, locale) { TimeText(res, is24Hour, locale) }
+}
