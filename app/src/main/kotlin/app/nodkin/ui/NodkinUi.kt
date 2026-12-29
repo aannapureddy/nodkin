@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -286,6 +288,10 @@ private fun Screens(
         offerUndo(res.getString(R.string.feed_saved), change.before)
     }
 
+    fun openFeed(feed: Feed) {
+        if (feed.isRunning) openFeedTimer() else stack.add(EditFeed(feed.id))
+    }
+
     fun finishFeed(feed: Feed) = feeds.finish(feed, onAsk = ::openForgotten, onSaved = ::feedSaved)
 
     LaunchedEffect(asked) {
@@ -366,7 +372,7 @@ private fun Screens(
                             onDone = ::finishFeed,
                             onBottle = { stack.add(Bottle) },
                             onAddPast = { stack.add(EditFeed(null)) },
-                            onOpen = { if (it.isRunning) openFeedTimer() else stack.add(EditFeed(it.id)) },
+                            onOpen = ::openFeed,
                         ),
                     )
                 }
@@ -453,6 +459,7 @@ private fun Screens(
                     CalendarScreen(
                         state = state,
                         onOpenSleep = { if (it.isRunning) openTimer() else stack.add(EditSleep(it.id)) },
+                        onOpenFeed = ::openFeed,
                         onAdd = { stack.add(EditSleep(null, it.from.toEpochMilli(), it.to.toEpochMilli())) },
                     )
                 }
@@ -480,9 +487,9 @@ private fun Screens(
                         model = imports,
                         onImport = {
                             imports.save(
-                                onDone = { count ->
+                                onDone = { sleepCount, feedCount ->
                                     while (stack.size > 1) stack.removeAt(stack.lastIndex)
-                                    tell(res.getQuantityString(R.plurals.imported, count, count))
+                                    tell(res.getString(R.string.imported, words.records(sleepCount, feedCount)))
                                 },
                                 onProblem = { tell(res.getString(it)) },
                             )
@@ -533,6 +540,10 @@ private fun Tab(text: String, selected: Boolean, modifier: Modifier, onClick: ()
             text,
             style = if (selected) NodkinText.Small.copy(fontWeight = NodkinText.BodyBold.fontWeight) else NodkinText.Small,
             color = if (selected) NodkinColors.Awake else NodkinColors.Quiet,
+            // At the largest text sizes, a word shrinks a little rather than breaking in two.
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = NodkinText.Small.fontSize),
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

@@ -42,10 +42,12 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.nodkin.R
+import app.nodkin.core.feed.Feed
 import app.nodkin.core.predict.PlannedNap
 import app.nodkin.core.sleep.Day
 import app.nodkin.core.sleep.DayPart
@@ -60,20 +62,23 @@ import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-private val HourHeight = 72.dp
+internal val HourHeight = 72.dp
 private val LabelWidth = 68.dp
 private val ReadableHeight = 26.dp
 
-private fun heightOf(length: Duration): Dp = HourHeight * (length.toMillis() / 3_600_000f)
+internal fun heightOf(length: Duration): Dp = HourHeight * (length.toMillis() / 3_600_000f)
 
 /** One day from midnight to midnight. Tap a sleep to edit it, or an empty stretch to add one. */
 @Composable
 fun DayView(
     day: Day,
     sleeps: List<Sleep>,
+    /** Null when the parent has turned feeds off. */
+    feeds: List<Feed>?,
     prediction: Prediction?,
     now: Instant,
     onOpenSleep: (Sleep) -> Unit,
+    onOpenFeed: (Feed) -> Unit,
     onAdd: (Gap) -> Unit,
 ) {
     val words = LocalTimeText.current
@@ -95,6 +100,14 @@ fun DayView(
             style = NodkinText.Small,
             color = NodkinColors.Quiet,
         )
+        // Room on the right for the feeds.
+        val end = if (feeds == null) 0.dp else FeedLaneWidth + 10.dp
+        if (feeds != null) {
+            Row(Modifier.fillMaxWidth().padding(start = LabelWidth, bottom = 8.dp)) {
+                Text(stringResource(R.string.lane_sleep), Modifier.weight(1f), style = NodkinText.Small, color = NodkinColors.Sleep)
+                Text(stringResource(R.string.feeds), Modifier.width(FeedLaneWidth), style = NodkinText.Small, color = NodkinColors.Feed, textAlign = TextAlign.Center)
+            }
+        }
         BoxWithConstraints(Modifier.weight(1f)) {
             val scroll = rememberScrollState()
             val density = LocalDensity.current
@@ -108,15 +121,16 @@ fun DayView(
                 Modifier.fillMaxWidth().verticalScroll(scroll).height(heightOf(Duration.between(day.start, day.end)) + 24.dp),
             ) {
                 Hours(day)
-                day.gaps(parts, now).forEach { gap -> GapArea(day, gap, onAdd) }
-                planned.forEach { PlannedBlock(day, it) }
+                day.gaps(parts, now).forEach { gap -> GapArea(day, gap, end, onAdd) }
+                planned.forEach { PlannedBlock(day, it, end) }
                 // Behind the sleeps, so it never crosses the text of one that is running.
                 if (isToday) NowLine(day, now)
                 parts.forEachIndexed { index, part ->
                     // Parts run newest first, so the one before this in the list comes after it in the day.
                     val room = parts.getOrNull(index - 1)?.from ?: day.end
-                    SleepBlock(day, part, room) { onOpenSleep(part.sleep) }
+                    SleepBlock(day, part, room, end) { onOpenSleep(part.sleep) }
                 }
+                feeds?.let { FeedLane(day, it, now, onOpenFeed) }
             }
         }
     }
@@ -137,13 +151,13 @@ private fun Hours(day: Day) {
 }
 
 @Composable
-private fun GapArea(day: Day, gap: Gap, onAdd: (Gap) -> Unit) {
+private fun GapArea(day: Day, gap: Gap, end: Dp, onAdd: (Gap) -> Unit) {
     val words = LocalTimeText.current
     val spoken = stringResource(R.string.add_between, words.range(gap.from, gap.to))
     Box(
         Modifier
             .offset(y = heightOf(Duration.between(day.start, gap.from)))
-            .padding(start = LabelWidth)
+            .padding(start = LabelWidth, end = end)
             .fillMaxWidth()
             .height(heightOf(Duration.between(gap.from, gap.to)))
             .pointerInput(gap.from) {
@@ -164,7 +178,7 @@ private fun GapArea(day: Day, gap: Gap, onAdd: (Gap) -> Unit) {
 }
 
 @Composable
-private fun SleepBlock(day: Day, part: DayPart, room: Instant, onClick: () -> Unit) {
+private fun SleepBlock(day: Day, part: DayPart, room: Instant, end: Dp, onClick: () -> Unit) {
     val words = LocalTimeText.current
     val sleep = part.sleep
     val night = sleep.type == SleepType.NIGHT
@@ -179,7 +193,7 @@ private fun SleepBlock(day: Day, part: DayPart, room: Instant, onClick: () -> Un
     Row(
         Modifier
             .offset(y = heightOf(Duration.between(day.start, part.from)))
-            .padding(start = LabelWidth)
+            .padding(start = LabelWidth, end = end)
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(minOf(10.dp, height / 3)))
@@ -193,7 +207,13 @@ private fun SleepBlock(day: Day, part: DayPart, room: Instant, onClick: () -> Un
         val lineHeight = with(LocalDensity.current) { NodkinText.Small.lineHeight.toDp() }
         val large = LocalDensity.current.fontScale > 1.3f
         val bold = NodkinText.Small.copy(fontWeight = FontWeight.Bold)
-        if (large) {
+        if (end > 0.dp) {
+            // Beside the feeds there is only room for one of them. The scale already shows the time.
+            Column {
+                if (height >= lineHeight * 2 && !large) Text(words.span(sleep), style = NodkinText.Small, color = textColor, maxLines = 1)
+                if (height >= lineHeight * 0.8f) Text(length, style = bold, color = textColor, maxLines = 1)
+            }
+        } else if (large) {
             // Large text doesn't fit side by side. The length goes underneath when there is room.
             Column {
                 if (height >= lineHeight * 0.8f) Text(words.span(sleep), style = NodkinText.Small, color = textColor, maxLines = 1)
@@ -215,13 +235,13 @@ private fun SleepBlock(day: Day, part: DayPart, room: Instant, onClick: () -> Un
 
 /** A nap that may come later. Dashed, because it is only an estimate. */
 @Composable
-private fun PlannedBlock(day: Day, nap: PlannedNap) {
+private fun PlannedBlock(day: Day, nap: PlannedNap, end: Dp) {
     val words = LocalTimeText.current
     val dash = with(LocalDensity.current) { PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())) }
     Box(
         Modifier
             .offset(y = heightOf(Duration.between(day.start, nap.at)))
-            .padding(start = LabelWidth)
+            .padding(start = LabelWidth, end = end)
             .fillMaxWidth()
             .height(heightOf(nap.length).coerceAtLeast(ReadableHeight))
             .background(NodkinColors.Ground, RoundedCornerShape(10.dp))
@@ -238,7 +258,8 @@ private fun PlannedBlock(day: Day, nap: PlannedNap) {
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(stringResource(R.string.likely_around, words.time(nap.at)), style = NodkinText.Small, color = NodkinColors.Sleep, maxLines = 1)
+        val text = if (end > 0.dp) stringResource(R.string.likely, words.shortTime(nap.at)) else stringResource(R.string.likely_around, words.time(nap.at))
+        Text(text, style = NodkinText.Small, color = NodkinColors.Sleep, maxLines = 1)
     }
 }
 

@@ -11,7 +11,7 @@ import androidx.lifecycle.viewModelScope
 import app.nodkin.R
 import app.nodkin.core.huckleberry.HuckleberryFile
 import app.nodkin.core.huckleberry.ImportChoices
-import app.nodkin.core.huckleberry.ImportPreview
+import app.nodkin.data.FilePreview
 import app.nodkin.nodkin
 import java.io.IOException
 import java.time.ZoneId
@@ -32,8 +32,10 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     val latest = imports.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     var fileName by mutableStateOf("")
         private set
-    var preview by mutableStateOf<ImportPreview?>(null)
+    var preview by mutableStateOf<FilePreview?>(null)
         private set
+    var withSleeps by mutableStateOf(true)
+    var withFeeds by mutableStateOf(true)
 
     /** Reads the file and makes a preview. Nothing is saved yet. */
     fun open(uri: Uri, onReady: () -> Unit, onProblem: (Int) -> Unit) {
@@ -47,6 +49,8 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
                     file = read
                     zone = ZoneId.systemDefault()
                     choices = ImportChoices()
+                    withSleeps = true
+                    withFeeds = true
                     fileName = withContext(Dispatchers.IO) { name(uri) }
                     refresh()
                     null
@@ -70,11 +74,11 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     fun useFile(key: Int, use: Boolean) = change { it.copy(useFile = if (use) it.useFile + key else it.useFile - key) }
 
     /** Saves the preview exactly as shown. */
-    fun save(onDone: (Int) -> Unit, onProblem: (Int) -> Unit) {
+    fun save(onDone: (sleeps: Int, feeds: Int) -> Unit, onProblem: (Int) -> Unit) {
         val shown = preview ?: return
         viewModelScope.launch {
-            if (imports.save(shown)) {
-                onDone(shown.sleeps.size)
+            if (imports.save(shown, withSleeps, withFeeds)) {
+                onDone(if (withSleeps) shown.sleeps.sleeps.size else 0, if (withFeeds) shown.feeds.feeds.size else 0)
                 close()
             } else {
                 refresh()

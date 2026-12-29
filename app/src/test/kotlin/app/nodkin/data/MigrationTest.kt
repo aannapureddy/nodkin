@@ -3,6 +3,7 @@ package app.nodkin.data
 import android.app.Application
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import app.nodkin.core.feed.Side
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.SleepType
@@ -76,6 +77,20 @@ class MigrationTest {
         assertEquals(1, db.imports().all().single().count)
         assertEquals(81.5, db.predictions().all().single().medianMinutes)
         assertEquals(emptyList<FeedEntity>(), db.feeds().all())
+        db.close()
+    }
+
+    @Test
+    fun `version 3 keeps feeds and imports`() = runTest {
+        create(
+            3,
+            "INSERT INTO `import` VALUES ('i', 50, 1, '[]')",
+            "INSERT INTO feed VALUES ('f', 'BREAST', 1000, 'America/Los_Angeles', 900000, 840, 540, 'RIGHT', NULL, NULL, NULL, 'note', 'TIMED', 5, 6, NULL, NULL, NULL)",
+        )
+        val db = NodkinDatabase.open(app)
+        assertEquals(ImportEntity("i", 50, 1, "[]", 0), db.imports().all().single())
+        val feed = db.feeds().all().single()
+        assertEquals(listOf<Any?>("f", 840L, 540L, Side.RIGHT, "note"), listOf(feed.id, feed.leftSeconds, feed.rightSeconds, feed.lastSide, feed.notes))
         db.close()
     }
 }

@@ -176,7 +176,7 @@ fun DataSection(
         SectionTitle(stringResource(R.string.your_data))
         SettingRow(stringResource(R.string.import_huckleberry), stringResource(R.string.import_detail), onClick = onImport)
         lastImport?.let {
-            val detail = pluralStringResource(R.plurals.import_undo_detail, it.count, it.count, moment(Instant.ofEpochMilli(it.atMs)))
+            val detail = stringResource(R.string.import_undo_detail, words.records(it.count, it.feedCount), moment(Instant.ofEpochMilli(it.atMs)))
             SettingRow(stringResource(R.string.import_undo), detail) { undoingImport = true }
         }
         SettingRow(

@@ -95,7 +95,7 @@ Let the parent bring in past sleeps from a Huckleberry CSV export. Offer it duri
 
 - **Opening the file:** use Android’s system file picker, starting in Downloads where possible. Also accept a CSV shared to the app from Files, email or messages. Do not request broad storage permission. Accept any file name.
 - **Columns:** Type, Start, End, Duration, Start Condition, Start Location, End Condition, Notes, Logged By. Match by header name, not position. Handle quoted fields, commas and line breaks in notes, blank cells and a byte-order mark.
-- **Rows:** import only Type = Sleep. Count and skip Feed, Diaper, Pump and unknown types.
+- **Rows:** import only Type = Sleep. Count and skip Diaper, Pump and unknown types. Feeds were skipped too until version 0.7.0, which imports them.
 - **Times:** the format is `YYYY-MM-DD HH:MM` with no time zone. Default to the phone’s zone and let the parent change it before importing. Calculate length from Start and End; Duration can differ by a minute. Use Duration only to resolve times repeated when clocks change.
 - **Nap or night:** the file does not say. Label sleeps starting between 20:00 and 05:59 as night and the rest as nap. Both stay editable.
 - **Problem rows:** list any sleep with a missing or invalid time, or an end before its start. If one sleep falls entirely inside another, keep the longer one and list the other. For partial overlaps, ask.
