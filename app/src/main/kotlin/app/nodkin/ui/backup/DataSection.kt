@@ -51,13 +51,19 @@ class DataViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun save(to: Uri, tell: (Int) -> Unit) = run(tell, R.string.backup_failed) {
-        val text = nodkin.backups.export()
-        withContext(Dispatchers.IO) {
-            // "wt" empties the file first, so replacing a longer backup leaves nothing behind.
-            (files.openOutputStream(to, "wt") ?: throw IOException("No stream")).use { it.write(text.toByteArray()) }
-        }
+        write(to, nodkin.backups.export())
         nodkin.settings.setLastBackup(Instant.now())
         R.string.backup_saved
+    }
+
+    fun saveCsv(to: Uri, tell: (Int) -> Unit) = run(tell, R.string.export_failed) {
+        write(to, nodkin.reports.csv())
+        R.string.export_saved
+    }
+
+    private suspend fun write(to: Uri, text: String) = withContext(Dispatchers.IO) {
+        // "wt" empties the file first, so replacing a longer one leaves nothing behind.
+        (files.openOutputStream(to, "wt") ?: throw IOException("No stream")).use { it.write(text.toByteArray()) }
     }
 
     fun open(from: Uri, tell: (Int) -> Unit) = run(tell, R.string.restore_failed) {
@@ -156,6 +162,9 @@ fun DataSection(
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let { model.save(it, say) }
     }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        uri?.let { model.saveCsv(it, say) }
+    }
     val restore = rememberRestore(model, replaces = true, say)
 
     fun moment(at: Instant): String {
@@ -174,6 +183,7 @@ fun DataSection(
             stringResource(R.string.back_up),
             lastBackup?.let { stringResource(R.string.back_up_last, moment(it)) } ?: stringResource(R.string.back_up_never),
         ) { saver.launch("nodkin-backup-$today.json") }
+        SettingRow(stringResource(R.string.export_csv), stringResource(R.string.export_csv_detail)) { exporter.launch("nodkin-sleeps-$today.csv") }
         SettingRow(stringResource(R.string.restore), stringResource(R.string.restore_detail)) { restore() }
         if (model.canUndo) {
             SettingRow(stringResource(R.string.undo_restore), stringResource(R.string.undo_restore_detail)) { undoing = true }

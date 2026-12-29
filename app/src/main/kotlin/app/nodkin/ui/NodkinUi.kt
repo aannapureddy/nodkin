@@ -61,6 +61,7 @@ import app.nodkin.ui.home.HomeScreen
 import app.nodkin.ui.imports.ImportScreen
 import app.nodkin.ui.imports.ImportViewModel
 import app.nodkin.ui.imports.PickExport
+import app.nodkin.ui.reports.ReportsScreen
 import app.nodkin.ui.settings.SettingsScreen
 import app.nodkin.ui.setup.BabyForm
 import app.nodkin.ui.theme.NodkinColors
@@ -84,6 +85,9 @@ private data object Settings : NavKey
 private data object Calendar : NavKey
 
 @Serializable
+private data object Reports : NavKey
+
+@Serializable
 private data object Import : NavKey
 
 @Serializable
@@ -92,7 +96,7 @@ private data object EditBaby : NavKey
 @Serializable
 private data class EditSleep(val id: String?, val fromMs: Long? = null, val toMs: Long? = null) : NavKey
 
-private val Tabs = listOf(Home, Calendar, Settings)
+private val Tabs = listOf(Home, Calendar, Reports, Settings)
 
 /** [shared] is a file another app has just sent, until [onSharedTaken]. */
 @Composable
@@ -286,6 +290,7 @@ private fun Screens(state: MainState, model: MainViewModel, shared: Uri?, onShar
                         onAdd = { stack.add(EditSleep(null, it.from.toEpochMilli(), it.to.toEpochMilli())) },
                     )
                 }
+                entry<Reports> { ReportsScreen(state.today.date, state.today.zone) }
                 entry<Settings> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                     SettingsScreen(
@@ -342,6 +347,7 @@ private fun BottomBar(current: NavKey?, onChoose: (NavKey) -> Unit) {
                 val name = when (tab) {
                     Home -> R.string.nav_home
                     Calendar -> R.string.nav_calendar
+                    Reports -> R.string.reports
                     else -> R.string.nav_settings
                 }
                 Tab(stringResource(name), tab == current, Modifier.weight(1f)) { if (tab != current) onChoose(tab) }
