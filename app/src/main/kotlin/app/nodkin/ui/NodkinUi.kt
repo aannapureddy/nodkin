@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
@@ -110,20 +111,23 @@ fun NodkinUi(shared: Uri?, onSharedTaken: () -> Unit) {
         onPauseOrDispose {}
     }
 
+    // Import needs the baby saved first, so setup asks for it and the next screen opens the file picker.
+    var importNext by rememberSaveable { mutableStateOf(false) }
+
     NodkinTheme {
         if (state == null) return@NodkinTheme
         CompositionLocalProvider(LocalTimeText provides rememberTimeText(state.clockFormat, state.today.zone)) {
             if (state.baby == null) {
-                Setup(model)
+                Setup(model, onImport = { importNext = true })
             } else {
-                Screens(state, model, shared, onSharedTaken)
+                Screens(state, model, shared, onSharedTaken, importNext, onImportOpened = { importNext = false })
             }
         }
     }
 }
 
 @Composable
-private fun Setup(model: MainViewModel) {
+private fun Setup(model: MainViewModel, onImport: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val res = LocalResources.current
@@ -134,12 +138,29 @@ private fun Setup(model: MainViewModel) {
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 160.dp)) },
     ) { insets ->
-        Box(Modifier.padding(insets)) { BabyForm(existing = null, onSave = model::saveBaby, onRestore = restore) }
+        Box(Modifier.padding(insets).consumeWindowInsets(insets)) {
+            BabyForm(
+                existing = null,
+                onSave = model::saveBaby,
+                onSaveAndImport = {
+                    onImport()
+                    model.saveBaby(it)
+                },
+                onRestore = restore,
+            )
+        }
     }
 }
 
 @Composable
-private fun Screens(state: MainState, model: MainViewModel, shared: Uri?, onSharedTaken: () -> Unit) {
+private fun Screens(
+    state: MainState,
+    model: MainViewModel,
+    shared: Uri?,
+    onSharedTaken: () -> Unit,
+    importNext: Boolean,
+    onImportOpened: () -> Unit,
+) {
     val imports = viewModel<ImportViewModel>()
     val lastImport by imports.latest.collectAsStateWithLifecycle()
     val stack = rememberNavBackStack(Home)
@@ -163,6 +184,12 @@ private fun Screens(state: MainState, model: MainViewModel, shared: Uri?, onShar
     )
 
     val pickExport = rememberLauncherForActivityResult(PickExport()) { uri -> uri?.let(::openImport) }
+    LaunchedEffect(importNext) {
+        if (importNext) {
+            onImportOpened()
+            pickExport.launch(PickExport.AnyFile)
+        }
+    }
     LaunchedEffect(shared) {
         if (shared != null) {
             onSharedTaken()
@@ -239,7 +266,8 @@ private fun Screens(state: MainState, model: MainViewModel, shared: Uri?, onShar
         NavDisplay(
             backStack = stack,
             onBack = ::back,
-            modifier = Modifier.padding(insets),
+            // Consumed, so a form that makes room for the keyboard doesn't do it twice.
+            modifier = Modifier.padding(insets).consumeWindowInsets(insets),
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
