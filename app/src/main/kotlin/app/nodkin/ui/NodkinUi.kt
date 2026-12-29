@@ -463,7 +463,7 @@ private fun Screens(
                         onAdd = { stack.add(EditSleep(null, it.from.toEpochMilli(), it.to.toEpochMilli())) },
                     )
                 }
-                entry<Reports> { ReportsScreen(state.today.date, state.today.zone) }
+                entry<Reports> { ReportsScreen(state.today.date, state.today.zone, state.feeds) }
                 entry<Settings> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
                     SettingsScreen(

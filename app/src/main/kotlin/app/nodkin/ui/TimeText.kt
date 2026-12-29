@@ -38,6 +38,8 @@ class TimeText(private val res: Resources, val is24Hour: Boolean, private val lo
     private val hourFormat = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h a", locale)
     private val shortDateFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMM d"), locale)
     private val fullDayFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEE MMMM d"), locale)
+    private val weekdayFormat = DateTimeFormatter.ofPattern("EEE", locale)
+    private val weekdayNameFormat = DateTimeFormatter.ofPattern("EEEE", locale)
     private val dayLetterFormat = DateTimeFormatter.ofPattern("EEEEE", locale)
 
     fun inZone(other: ZoneId) = if (other == zone) this else TimeText(res, is24Hour, locale, other)
@@ -51,6 +53,12 @@ class TimeText(private val res: Resources, val is24Hour: Boolean, private val lo
     fun shortDate(date: LocalDate): String = shortDateFormat.format(date)
 
     fun fullDay(date: LocalDate): String = fullDayFormat.format(date)
+
+    /** "Mon" */
+    fun weekday(date: LocalDate): String = weekdayFormat.format(date)
+
+    /** "Monday" */
+    fun weekdayName(date: LocalDate): String = weekdayNameFormat.format(date)
 
     fun dayLetter(date: LocalDate): String = dayLetterFormat.format(date)
 
