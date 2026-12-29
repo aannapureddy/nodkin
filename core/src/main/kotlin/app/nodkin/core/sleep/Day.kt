@@ -10,15 +10,45 @@ data class DayPart(val sleep: Sleep, val from: Instant, val to: Instant) {
     val length: Duration get() = clockLength(from, to)
 }
 
-object Day {
-    /** Sleeps touching [date] in [zone], cut at midnight for display, newest first. */
-    fun parts(sleeps: List<Sleep>, date: LocalDate, zone: ZoneId, now: Instant): List<DayPart> {
-        val dayStart = date.atStartOfDay(zone).toInstant()
-        val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant()
-        return sleeps.mapNotNull { sleep ->
-            val from = maxOf(sleep.start, dayStart)
-            val to = minOf(sleep.end ?: maxOf(now, sleep.start), dayEnd)
+/** A stretch of a day with nothing logged. */
+data class Gap(val from: Instant, val to: Instant)
+
+/** One calendar day in one time zone. It is 23 or 25 hours long when the clocks change. */
+data class Day(val date: LocalDate, val zone: ZoneId) {
+    val start: Instant = date.atStartOfDay(zone).toInstant()
+    val end: Instant = date.plusDays(1).atStartOfDay(zone).toInstant()
+
+    /** Sleeps touching this day, cut at midnight for display, newest first. */
+    fun parts(sleeps: List<Sleep>, now: Instant): List<DayPart> =
+        sleeps.mapNotNull { sleep ->
+            val from = maxOf(sleep.start, start)
+            val to = minOf(sleep.end ?: maxOf(now, sleep.start), end)
             if (to > from) DayPart(sleep, from, to) else null
         }.sortedByDescending { it.from }
+
+    /** The empty stretches of this day up to [now], oldest first. Anything under a minute is ignored. */
+    fun gaps(parts: List<DayPart>, now: Instant): List<Gap> {
+        val limit = minOf(end, now)
+        val gaps = mutableListOf<Gap>()
+        var from = start
+        parts.sortedBy { it.from }.forEach { part ->
+            if (part.from > from) gaps += Gap(from, part.from)
+            from = maxOf(from, part.to)
+        }
+        if (limit > from) gaps += Gap(from, limit)
+        return gaps.filter { Duration.between(it.from, it.to) >= Duration.ofMinutes(1) }
+    }
+
+    companion object {
+        private val SuggestedNap = Duration.ofMinutes(30)
+        private const val STEP_SECONDS = 300L
+
+        /** The times to offer when the parent taps [at] inside [gap]: half an hour, trimmed to fit. */
+        fun suggest(gap: Gap, at: Instant): Gap {
+            val rounded = Instant.ofEpochSecond(at.epochSecond / STEP_SECONDS * STEP_SECONDS)
+            val latestStart = maxOf(gap.from, gap.to.minus(SuggestedNap))
+            val from = rounded.coerceIn(gap.from, latestStart)
+            return Gap(from, minOf(from.plus(SuggestedNap), gap.to))
+        }
     }
 }

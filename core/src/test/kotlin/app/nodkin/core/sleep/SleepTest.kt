@@ -87,13 +87,13 @@ class SleepTest {
     @Test
     fun `a sleep across midnight is split for display and stays one record`() {
         val s = sleep(at("2030-05-01T22:30"), at("2030-05-02T01:15"))
-        val first = Day.parts(listOf(s), LocalDate.of(2030, 5, 1), la, Instant.MAX).single()
-        val second = Day.parts(listOf(s), LocalDate.of(2030, 5, 2), la, Instant.MAX).single()
+        val first = Day(LocalDate.of(2030, 5, 1), la).parts(listOf(s), Instant.MAX).single()
+        val second = Day(LocalDate.of(2030, 5, 2), la).parts(listOf(s), Instant.MAX).single()
         assertEquals(Duration.ofMinutes(90), first.length)
         assertEquals(Duration.ofMinutes(75), second.length)
         assertEquals(s, first.sleep)
         assertEquals(s, second.sleep)
-        assertTrue(Day.parts(listOf(s), LocalDate.of(2030, 5, 3), la, Instant.MAX).isEmpty())
+        assertTrue(Day(LocalDate.of(2030, 5, 3), la).parts(listOf(s), Instant.MAX).isEmpty())
     }
 
     @Test
