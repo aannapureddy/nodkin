@@ -428,6 +428,16 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <string name="column_minutes">%1$s\nmin</string>
+    <string name="column_bottle">Bottle\n%1$s</string>
+    <string name="in_bottles">%1$s in bottles</string>
+    <string name="nothing_logged">Nothing logged</string>
+    <string name="feed_report_note">Only what you logged. A feed counts on the day it started.</string>
+    <string name="feed_report_today">%1$s is so far today.</string>
+    <plurals name="feed_report_missing">
+        <item quantity="one">%1$d bottle has no amount, so it isn\'t in the bottle total.</item>
+        <item quantity="other">%1$d bottles have no amount, so they aren\'t in the bottle totals.</item>
+    </plurals>
     <string name="report_empty">Nothing logged in these days yet.</string>
     <string name="accuracy">How close were the predictions?</string>
     <string name="accuracy_too_few">This appears once there are at least 5 sleeps to compare.</string>

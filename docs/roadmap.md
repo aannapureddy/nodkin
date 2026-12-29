@@ -8,7 +8,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.5.1 | Huckleberry import offered during setup | Done |
 | 0.6.0 | Feeds: last 3 sides, timer, bottles, notification, backup | Done |
 | 0.7.0 | Feed history: Huckleberry import, calendar lane, spreadsheet export | Done |
-| 0.8.0 | Seven-day feed report | Next |
+| 0.8.0 | Seven-day feed report | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## Rules for feeds
