@@ -5,7 +5,9 @@ import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
 import app.nodkin.alerts.TimerNotification
 import app.nodkin.data.BackupRepository
+import app.nodkin.data.ImportRepository
 import app.nodkin.data.NodkinDatabase
+import app.nodkin.data.PredictionRepository
 import app.nodkin.data.SettingsStore
 import app.nodkin.data.SleepRepository
 import java.io.File
@@ -27,8 +29,12 @@ class NodkinApp : Application() {
         BackupRepository(db, settings, Clock.systemUTC(), File(filesDir, "before-restore.json"), onChanged = ::refresh)
     }
 
-    /** Brings everything outside the app's screens in line with the saved sleeps. */
+    val predictions by lazy { PredictionRepository(db, settings, Clock.systemUTC()) }
+    val imports by lazy { ImportRepository(db, Clock.systemUTC(), onChanged = ::refresh) }
+
+    /** Brings the estimate, and everything outside the app's screens, in line with the saved sleeps. */
     suspend fun refresh() {
+        predictions.update()
         timerNotification.show(sleeps.currentlyRunning())
     }
 }

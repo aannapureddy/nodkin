@@ -1,0 +1,60 @@
+package app.nodkin.data
+
+import android.app.Application
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import app.nodkin.core.sleep.Mood
+import app.nodkin.core.sleep.Place
+import app.nodkin.core.sleep.SleepType
+import java.io.File
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Updating the app must never lose a nap, so every old version is upgraded from its saved schema. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class MigrationTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+
+    private fun create(version: Int, vararg inserts: String) {
+        val schema = File("schemas/app.nodkin.data.NodkinDatabase/$version.json").readText()
+        val database = Json.parseToJsonElement(schema).jsonObject.getValue("database").jsonObject
+        val path = app.getDatabasePath("nodkin.db").apply { parentFile?.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+            database.getValue("entities").jsonArray.map { it.jsonObject }.forEach { entity ->
+                val name = entity.getValue("tableName").jsonPrimitive.content
+                fun run(sql: String) = db.execSQL(sql.replace("\${TABLE_NAME}", name))
+                run(entity.getValue("createSql").jsonPrimitive.content)
+                entity["indices"]?.jsonArray?.forEach { run(it.jsonObject.getValue("createSql").jsonPrimitive.content) }
+            }
+            database.getValue("setupQueries").jsonArray.forEach { db.execSQL(it.jsonPrimitive.content) }
+            inserts.forEach(db::execSQL)
+            db.version = version
+        }
+    }
+
+    @Test
+    fun `version 1 keeps every sleep and the baby`() = runTest {
+        create(
+            1,
+            "INSERT INTO baby VALUES (1, 'Test', '2030-01-15', NULL, 0, '07:00', NULL, 5)",
+            "INSERT INTO sleep VALUES ('a', 1000, 'America/Los_Angeles', 900123, 'Asia/Kolkata', 'NIGHT', 'CAR', 'HAPPY', 'note', 5, 6)",
+            "INSERT INTO sleep VALUES ('b', 2000000, 'America/Los_Angeles', NULL, NULL, 'NAP', NULL, NULL, '', 7, 8)",
+        )
+        val db = NodkinDatabase.open(app)
+        assertEquals("Test", db.baby().get()?.name)
+        val (first, second) = db.sleeps().all()
+        assertEquals(SleepEntity("a", 1000, "America/Los_Angeles", 900123, "Asia/Kolkata", SleepType.NIGHT, Place.CAR, Mood.HAPPY, "note", 5, 6), first)
+        assertEquals("b" to null, second.id to second.endMs)
+        assertEquals(false to null, second.upForDay to second.importId)
+        db.close()
+    }
+}
