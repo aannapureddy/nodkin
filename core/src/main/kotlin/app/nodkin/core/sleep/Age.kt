@@ -3,7 +3,7 @@ package app.nodkin.core.sleep
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** Age as shown to the parent. Prediction uses its own rule in stage 3. */
+/** Age as shown to the parent. Prediction counts completed months instead, from the due date for early babies. */
 sealed interface Age {
     data object NotBornYet : Age
     data class Days(val count: Int) : Age
