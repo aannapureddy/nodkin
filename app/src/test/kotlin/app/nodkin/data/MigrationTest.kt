@@ -57,4 +57,25 @@ class MigrationTest {
         assertEquals(false to null, second.upForDay to second.importId)
         db.close()
     }
+
+    @Test
+    fun `version 2 keeps everything and starts with no feeds`() = runTest {
+        create(
+            2,
+            "INSERT INTO baby VALUES (1, 'Test', '2030-01-15', NULL, 0, '07:00', NULL, 5)",
+            "INSERT INTO sleep VALUES ('a', 1000, 'America/Los_Angeles', 900123, 'Asia/Kolkata', 'NIGHT', 'CAR', 'HAPPY', 'note', 5, 6, 1, 'i')",
+            "INSERT INTO `import` VALUES ('i', 50, 1, '[]')",
+            "INSERT INTO prediction VALUES ('a', 900123, 900200, 5000000, NULL, NULL, 5, 81.5, 1, 0, 6000)",
+        )
+        val db = NodkinDatabase.open(app)
+        assertEquals(
+            listOf(SleepEntity("a", 1000, "America/Los_Angeles", 900123, "Asia/Kolkata", SleepType.NIGHT, Place.CAR, Mood.HAPPY, "note", 5, 6, true, "i")),
+            db.sleeps().all(),
+        )
+        assertEquals("Test", db.baby().get()?.name)
+        assertEquals(1, db.imports().all().single().count)
+        assertEquals(81.5, db.predictions().all().single().medianMinutes)
+        assertEquals(emptyList<FeedEntity>(), db.feeds().all())
+        db.close()
+    }
 }

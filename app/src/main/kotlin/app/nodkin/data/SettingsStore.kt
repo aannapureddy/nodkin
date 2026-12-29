@@ -9,13 +9,20 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.alert.QuietHours
+import app.nodkin.core.feed.VolumeUnit
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 enum class ClockFormat { PHONE, HOURS_12, HOURS_24 }
+
+/** [unit] is null until the parent picks one, so the phone's region decides. */
+data class FeedSettings(val onHome: Boolean = true, val unit: VolumeUnit? = null, val ask: Boolean = true) {
+    val shownUnit: VolumeUnit get() = unit ?: if (Locale.getDefault().country == "US") VolumeUnit.OZ else VolumeUnit.ML
+}
 
 class SettingsStore(private val store: DataStore<Preferences>) {
     val clockFormat: Flow<ClockFormat> = store.data.map { prefs ->
@@ -56,6 +63,22 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         }
     }
 
+    val feeds: Flow<FeedSettings> = store.data.map { prefs ->
+        FeedSettings(
+            onHome = prefs[FEEDS_ON_HOME] ?: true,
+            unit = VolumeUnit.entries.firstOrNull { it.name == prefs[BOTTLE_UNIT] },
+            ask = prefs[ASK_STILL_FEEDING] ?: true,
+        )
+    }
+
+    suspend fun setFeeds(feeds: FeedSettings) {
+        store.edit { prefs ->
+            prefs[FEEDS_ON_HOME] = feeds.onHome
+            prefs[ASK_STILL_FEEDING] = feeds.ask
+            if (feeds.unit == null) prefs.remove(BOTTLE_UNIT) else prefs[BOTTLE_UNIT] = feeds.unit.name
+        }
+    }
+
     suspend fun setClockFormat(format: ClockFormat) {
         store.edit { it[CLOCK] = format.name }
     }
@@ -76,6 +99,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val QUIET_ON = booleanPreferencesKey("quiet_on")
         val QUIET_FROM = intPreferencesKey("quiet_from")
         val QUIET_TO = intPreferencesKey("quiet_to")
+        val FEEDS_ON_HOME = booleanPreferencesKey("feeds_on_home")
+        val BOTTLE_UNIT = stringPreferencesKey("bottle_unit")
+        val ASK_STILL_FEEDING = booleanPreferencesKey("ask_still_feeding")
         val MANUAL_WINDOW = intPreferencesKey("manual_window")
         val LAST_BACKUP = longPreferencesKey("last_backup")
     }

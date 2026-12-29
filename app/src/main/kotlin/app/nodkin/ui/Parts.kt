@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -100,10 +101,10 @@ fun BigNumber(text: String, spoken: String, color: Color, max: TextUnit, modifie
 }
 
 @Composable
-fun BigButton(text: String, color: Color, onColor: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun BigButton(text: String, color: Color, onColor: Color, onClick: () -> Unit, modifier: Modifier = Modifier, height: Dp = 96.dp) {
     Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = 96.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = height),
         shape = RoundedCornerShape(24.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = onColor),
     ) {
@@ -164,6 +165,7 @@ fun <T> Choices(
     chosen: T?,
     onChoose: (T?) -> Unit,
     optional: Boolean = false,
+    color: Color = NodkinColors.Sleep,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = NodkinText.Small, color = NodkinColors.Quiet)
@@ -189,7 +191,7 @@ fun <T> Choices(
                     RadioButton(
                         selected = selected,
                         onClick = null,
-                        colors = RadioButtonDefaults.colors(selectedColor = NodkinColors.Sleep, unselectedColor = NodkinColors.Quiet),
+                        colors = RadioButtonDefaults.colors(selectedColor = color, unselectedColor = NodkinColors.Quiet),
                     )
                     Text(text, style = NodkinText.Body)
                 }

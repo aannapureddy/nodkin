@@ -12,6 +12,7 @@ import app.nodkin.data.SaveResult
 import app.nodkin.data.toEntity
 import app.nodkin.data.toModel
 import app.nodkin.nodkin
+import app.nodkin.ui.feed.FeedsState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -38,6 +39,7 @@ data class MainState(
     val prediction: Prediction?,
     val manualWindow: Int?,
     val alerts: AlertSettings,
+    val feeds: FeedsState = FeedsState(),
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -71,6 +73,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         state.copy(manualWindow = window)
     }.combine(nodkin.settings.alerts) { state, alerts ->
         state.copy(alerts = alerts)
+    }.combine(
+        combine(nodkin.feeds.running, nodkin.feeds.recentBreast, nodkin.feeds.lastBottle, nodkin.settings.feeds, ::FeedsState),
+    ) { state, feeds ->
+        state.copy(feeds = feeds)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun saveBaby(baby: Baby) {
@@ -97,12 +103,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setClockFormat(format: ClockFormat) {
         viewModelScope.launch {
             nodkin.settings.setClockFormat(format)
-            nodkin.refresh()
+            nodkin.refreshAll()
         }
     }
 
     fun refreshOutside() {
-        viewModelScope.launch { nodkin.refresh() }
+        viewModelScope.launch { nodkin.refreshAll() }
     }
 
     fun start(onResult: (SaveResult) -> Unit) {

@@ -8,7 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-private fun BroadcastReceiver.runAsync(block: suspend () -> Unit) {
+internal fun BroadcastReceiver.runAsync(block: suspend () -> Unit) {
     val pending = goAsync()
     CoroutineScope(Dispatchers.Default).launch {
         try {
@@ -57,8 +57,8 @@ class LongSleepReceiver : BroadcastReceiver() {
 }
 
 /**
- * Puts the timer notification and the alarm back after a restart or an app update, which clear
- * them, and sets both again after the phone's clock or time zone is changed.
+ * Puts the notifications and alarms back after a restart or an app update, which clear
+ * them, and sets them again after the phone's clock or time zone is changed.
  */
 class RestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -67,7 +67,10 @@ class RestoreReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
-            -> runAsync { context.nodkin.refresh() }
+            -> runAsync {
+                context.nodkin.refresh()
+                context.nodkin.refreshFeeds()
+            }
         }
     }
 }

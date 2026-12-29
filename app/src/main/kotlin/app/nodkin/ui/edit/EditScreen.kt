@@ -160,9 +160,9 @@ fun EditScreen(sleepId: String?, offered: Gap?, onDone: () -> Unit, onOpenSleep:
     }
 }
 
-/** A date and a time. The date matters: night sleeps cross midnight. */
+/** A date and a time. The date matters: night sleeps cross midnight. With a [dayLabel], each has its own label. */
 @Composable
-private fun WhenRow(label: String, at: Instant, zone: ZoneId, onChange: (Instant) -> Unit) {
+fun WhenRow(label: String, at: Instant, zone: ZoneId, onChange: (Instant) -> Unit, dayLabel: String? = null) {
     val words = LocalTimeText.current
     val local = at.atZone(zone)
     val today = LocalDate.now(zone)
@@ -172,7 +172,10 @@ private fun WhenRow(label: String, at: Instant, zone: ZoneId, onChange: (Instant
     var pickingTime by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = NodkinText.Small, color = NodkinColors.Quiet)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            dayLabel?.let { Text(it, Modifier.weight(1f), style = NodkinText.Small, color = NodkinColors.Quiet) }
+            Text(label, Modifier.weight(1f), style = NodkinText.Small, color = NodkinColors.Quiet)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ValueBox(day, stringResource(R.string.date_spoken, label, day), { pickingDate = true }, Modifier.weight(1f))
             ValueBox(time, stringResource(R.string.time_spoken, label, time), { pickingTime = true }, Modifier.weight(1f))

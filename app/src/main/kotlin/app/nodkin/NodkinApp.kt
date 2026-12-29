@@ -3,9 +3,11 @@ package app.nodkin
 import android.app.Application
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
+import app.nodkin.alerts.FeedNotification
 import app.nodkin.alerts.NapAlerts
 import app.nodkin.alerts.TimerNotification
 import app.nodkin.data.BackupRepository
+import app.nodkin.data.FeedRepository
 import app.nodkin.data.ImportRepository
 import app.nodkin.data.NodkinDatabase
 import app.nodkin.data.PredictionRepository
@@ -32,8 +34,13 @@ class NodkinApp : Application() {
         SleepRepository(db, Clock.systemUTC(), ZoneId::systemDefault, onChanged = ::refresh)
     }
 
+    /** Feeds refresh only their own notification, so they can never move a nap estimate or its alarm. */
+    val feeds: FeedRepository by lazy {
+        FeedRepository(db, Clock.systemUTC(), ZoneId::systemDefault, onChanged = { refreshFeeds() })
+    }
+
     val backups by lazy {
-        BackupRepository(db, settings, Clock.systemUTC(), File(filesDir, "before-restore.json"), onChanged = ::refresh)
+        BackupRepository(db, settings, Clock.systemUTC(), File(filesDir, "before-restore.json"), onChanged = ::refreshAll)
     }
 
     val predictions by lazy { PredictionRepository(db, settings, Clock.systemUTC()) }
@@ -41,7 +48,21 @@ class NodkinApp : Application() {
 
     val reports by lazy { ReportRepository(db, settings, Clock.systemUTC()) }
     val napAlerts by lazy { NapAlerts(this, Clock.systemUTC()) }
+    private val feedNotification by lazy { FeedNotification(this) }
     private val refreshing = Mutex()
+    private val refreshingFeeds = Mutex()
+
+    suspend fun refreshAll() {
+        refresh()
+        refreshFeeds()
+    }
+
+    /** Brings the feed notification in line with the running feed. [askNow] asks "Still feeding?" even if that is turned off. */
+    suspend fun refreshFeeds(askNow: Boolean = false) = refreshingFeeds.withLock {
+        val ask = settings.feeds.first().ask
+        val words = TimeText.of(this, settings.clockFormat.first())
+        feedNotification.update(feeds.currentlyRunning(), ask, Instant.now(), words, askNow)
+    }
 
     /** Brings the estimate, and everything outside the app's screens, in line with the saved sleeps. */
     suspend fun refresh() = refresh(silently = false)

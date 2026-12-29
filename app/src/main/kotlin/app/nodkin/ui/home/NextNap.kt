@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.nodkin.R
 import app.nodkin.core.alert.AlertPlan
 import app.nodkin.core.alert.AlertPlanner
@@ -35,27 +36,33 @@ import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.clockLength
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.OutlineButton
+import app.nodkin.ui.feed.isTextLarge
 import app.nodkin.ui.settings.rememberAlertsAllowed
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 import java.time.Duration
 import java.time.Instant
 
+private val NapTime = NodkinText.Title.copy(fontSize = 26.sp, lineHeight = 32.sp)
+
 /** What comes next while the baby is awake, or why there is no estimate. */
 @Composable
 fun NextNap(outlook: Outlook, alerts: AlertSettings, now: Instant, onUpForDay: (Sleep) -> Unit, onSetWindow: () -> Unit) {
     val words = LocalTimeText.current
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (outlook) {
             is Outlook.Nap -> {
                 WindowBar(outlook, now)
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        val label = if (now > outlook.to) R.string.next_nap_passed else R.string.next_nap
-                        Text(stringResource(label), style = NodkinText.Small, color = NodkinColors.Quiet)
-                        Text(words.range(outlook.from, outlook.to), style = NodkinText.Title, color = NodkinColors.Sleep)
-                    }
+                val label = if (now > outlook.to) R.string.next_nap_passed else R.string.next_nap
+                val nap = stringResource(label, words.range(outlook.from, outlook.to))
+                if (isTextLarge()) {
+                    Text(nap, style = NapTime, color = NodkinColors.Sleep)
                     AlertTime(outlook, alerts, now)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(nap, Modifier.weight(1f), style = NapTime, color = NodkinColors.Sleep)
+                        AlertTime(outlook, alerts, now)
+                    }
                 }
                 Reason(outlook.basis)
             }
@@ -119,7 +126,7 @@ private fun WindowBar(nap: Outlook.Nap, now: Instant) {
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(40.dp)
             .clip(shape)
             .background(NodkinColors.Panel)
             .semantics {

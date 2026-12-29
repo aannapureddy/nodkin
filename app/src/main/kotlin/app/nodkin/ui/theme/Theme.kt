@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import app.nodkin.R
 
-/** Colors from the design. Amber means awake and the main action. Teal means sleep. */
+/** Colors from the design. Amber means awake and the main action. Teal means sleep. Violet means feeds. */
 object NodkinColors {
     val Ground = Color(0xFF101614)
     val Panel = Color(0xFF1B2421)
@@ -27,6 +27,10 @@ object NodkinColors {
     val Night = Color(0xFF2F5A51)
     val OnSleep = Color(0xFF0B1412)
     val Danger = Color(0xFFFFA38F)
+    val DangerTint = Color(0xFF3A201B)
+    val Feed = Color(0xFFA48CFF)
+    val FeedTint = Color(0xFF2C2650)
+    val OnFeed = Color(0xFF120B2A)
 }
 
 val Atkinson = FontFamily(
