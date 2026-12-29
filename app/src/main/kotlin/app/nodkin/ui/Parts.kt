@@ -128,9 +128,10 @@ fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 }
 
 @Composable
-fun OutlineButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, spoken: String? = null) {
+fun OutlineButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, spoken: String? = null, enabled: Boolean = true) {
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .heightIn(min = 56.dp)
             .then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier),
