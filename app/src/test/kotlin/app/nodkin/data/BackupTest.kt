@@ -6,6 +6,14 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.alert.QuietHours
+import app.nodkin.core.feed.Amount
+import app.nodkin.core.feed.Contents
+import app.nodkin.core.feed.Feed
+import app.nodkin.core.feed.FeedKind
+import app.nodkin.core.feed.FeedSource
+import app.nodkin.core.feed.FeedTimer
+import app.nodkin.core.feed.Side
+import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.SleepType
@@ -15,6 +23,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -161,5 +170,63 @@ class BackupTest {
     fun `unknown extra fields are ignored`() = runTest {
         val text = backups.export().replaceFirst("{", "{\"somethingNew\": 5,")
         assertTrue(backups.check(text) is BackupCheck.Good)
+    }
+
+    private val la = ZoneId.of("America/Los_Angeles")
+    private val feeds = listOf(
+        Feed(
+            "f1", FeedKind.BREAST, Instant.ofEpochMilli(1_000), la, Instant.ofEpochMilli(900_000),
+            Duration.ofSeconds(380), Duration.ofSeconds(61), Side.RIGHT, notes = "One,\n\"two\"", source = FeedSource.TYPED,
+        ),
+        Feed("f2", FeedKind.BOTTLE, Instant.ofEpochMilli(500_000), la, amount = Amount(3.5, VolumeUnit.OZ), contents = Contents.BOTH),
+        Feed("f3", FeedKind.BREAST, Instant.ofEpochMilli(600_000), la, source = FeedSource.IMPORTED, importId = "i"),
+        FeedTimer.stillFeeding(
+            FeedTimer.pause(FeedTimer.time(FeedTimer.start("f4", Side.LEFT, Instant.ofEpochMilli(2_000_000), la), Side.RIGHT, Instant.ofEpochMilli(2_300_000)), Instant.ofEpochMilli(2_400_000)),
+            Instant.ofEpochMilli(2_350_000),
+        ),
+    )
+
+    private suspend fun savedFeeds() = db.feeds().all().map { it.toModel() }
+
+    @Test
+    fun `feeds and their settings survive a backup, even one still running`() = runTest {
+        fill()
+        db.feeds().putAll(feeds.map { it.toEntity() })
+        val chosen = FeedSettings(onHome = false, unit = VolumeUnit.OZ, ask = false)
+        settings.setFeeds(chosen)
+        val text = backups.export()
+        backups.deleteEverything()
+        assertEquals(emptyList<Feed>(), savedFeeds())
+        assertEquals(FeedSettings(), settings.feeds.first())
+        backups.restore((backups.check(text) as BackupCheck.Good).backup)
+        assertEquals(feeds, savedFeeds())
+        assertEquals(chosen, settings.feeds.first())
+        assertEquals(rows, db.sleeps().all())
+    }
+
+    @Test
+    fun `only a backup with feeds needs the newer version`() = runTest {
+        fill()
+        assertTrue("\"format\": 1," in backups.export())
+        db.feeds().put(feeds.first().toEntity())
+        assertTrue("\"format\": 2," in backups.export())
+    }
+
+    @Test
+    fun `damaged feeds are refused`() = runTest {
+        db.feeds().putAll(feeds.map { it.toEntity() })
+        val good = backups.export()
+        assertTrue(backups.check(good) is BackupCheck.Good)
+        listOf(
+            "\"id\": \"f2\"" to "\"id\": \"f1\"",
+            "\"leftSeconds\": 380" to "\"leftSeconds\": -1",
+            "\"amount\": 3.5" to "\"amount\": 0.0",
+            "\"unit\": \"OZ\"" to "\"unit\": null",
+            "\"kind\": \"BOTTLE\"" to "\"kind\": \"CUP\"",
+            "\"resumed\": false" to "\"resumed\": \"maybe\"",
+        ).forEach { (from, to) ->
+            assertTrue(from, from in good)
+            assertFalse(from, backups.check(good.replaceFirst(from, to)) is BackupCheck.Good)
+        }
     }
 }

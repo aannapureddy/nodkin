@@ -3,6 +3,13 @@ package app.nodkin.data
 import androidx.room.withTransaction
 import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.alert.QuietHours
+import app.nodkin.core.feed.Amount
+import app.nodkin.core.feed.Contents
+import app.nodkin.core.feed.Feed
+import app.nodkin.core.feed.FeedKind
+import app.nodkin.core.feed.FeedSource
+import app.nodkin.core.feed.Side
+import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.SleepRules
@@ -36,10 +43,17 @@ data class BackupFile(
     val alerts: BackupAlerts? = null,
     val imports: List<BackupImport> = emptyList(),
     val predictions: List<BackupPrediction> = emptyList(),
+    val feeds: List<BackupFeed> = emptyList(),
+    val feedSettings: BackupFeedSettings? = null,
 ) {
     companion object {
         const val APP = "nodkin"
-        const val FORMAT = 1
+
+        /** The newest format this version reads. */
+        const val FORMAT = 2
+
+        /** Before feeds. Still written when there are none, so older versions can open the file. */
+        const val WITHOUT_FEEDS = 1
     }
 }
 
@@ -91,6 +105,31 @@ data class BackupPrediction(
     val alerted: String? = null,
 )
 
+@Serializable
+data class BackupFeed(
+    val id: String,
+    val kind: String,
+    val start: String,
+    val zone: String,
+    val end: String? = null,
+    val leftSeconds: Long = 0,
+    val rightSeconds: Long = 0,
+    val lastSide: String? = null,
+    val amount: Double? = null,
+    val unit: String? = null,
+    val contents: String? = null,
+    val notes: String = "",
+    val source: String,
+    val created: String,
+    val updated: String,
+    val importId: String? = null,
+    val running: List<SavedSpan> = emptyList(),
+    val confirmed: String? = null,
+)
+
+@Serializable
+data class BackupFeedSettings(val onHome: Boolean = true, val unit: String? = null, val ask: Boolean = true)
+
 /** A backup that has been fully checked and is safe to restore. */
 data class CheckedBackup(
     val exportedAt: Instant,
@@ -101,6 +140,8 @@ data class CheckedBackup(
     val sleeps: List<SleepEntity>,
     val imports: List<ImportEntity>,
     val predictions: List<PredictionEntity>,
+    val feeds: List<FeedEntity>,
+    val feedSettings: FeedSettings?,
 )
 
 sealed interface BackupCheck {
@@ -128,14 +169,23 @@ class BackupRepository(
         val manualWindow = settings.manualWindow.first()
         val clockFormat = settings.clockFormat.first()
         val alerts = settings.alerts.first()
-        return db.withTransaction { json.encodeToString(BackupFile.serializer(), snapshot(clockFormat, manualWindow, alerts)) }
+        val feedSettings = settings.feeds.first()
+        return db.withTransaction {
+            json.encodeToString(BackupFile.serializer(), snapshot(clockFormat, manualWindow, alerts, feedSettings))
+        }
     }
 
-    private suspend fun snapshot(clockFormat: ClockFormat, manualWindow: Int?, alerts: AlertSettings): BackupFile {
+    private suspend fun snapshot(
+        clockFormat: ClockFormat,
+        manualWindow: Int?,
+        alerts: AlertSettings,
+        feedSettings: FeedSettings,
+    ): BackupFile {
         val baby = db.baby().get()
+        val feeds = db.feeds().all().map { it.toModel().toBackup() }
         return BackupFile(
             app = BackupFile.APP,
-            format = BackupFile.FORMAT,
+            format = if (feeds.isEmpty()) BackupFile.WITHOUT_FEEDS else BackupFile.FORMAT,
             exportedAt = clock.instant().toString(),
             baby = baby?.let {
                 BackupBaby(it.name, it.birthDate, it.dueDate, it.bornBefore37Weeks, it.usualWake, it.usualBedtime)
@@ -146,6 +196,8 @@ class BackupRepository(
             alerts = BackupAlerts(alerts.on, alerts.lead.toMinutes().toInt(), alerts.quiet?.from?.toString(), alerts.quiet?.to?.toString()),
             imports = db.imports().all().map { it.toBackup() },
             predictions = db.predictions().all().map { it.toBackup() },
+            feeds = feeds,
+            feedSettings = BackupFeedSettings(feedSettings.onHome, feedSettings.unit?.name, feedSettings.ask),
         )
     }
 
@@ -162,7 +214,8 @@ class BackupRepository(
         if (file.format > BackupFile.FORMAT) return BackupCheck.FromNewerVersion
         return try {
             val sleeps = file.sleeps.map { it.toEntity() }
-            if (!consistent(sleeps)) return BackupCheck.Damaged
+            val feeds = file.feeds.map { it.toModel() }
+            if (!consistent(sleeps) || !consistentFeeds(feeds)) return BackupCheck.Damaged
             BackupCheck.Good(
                 CheckedBackup(
                     exportedAt = Instant.parse(file.exportedAt),
@@ -175,6 +228,8 @@ class BackupRepository(
                     sleeps = sleeps,
                     imports = file.imports.map { it.toEntity() },
                     predictions = file.predictions.map { it.toEntity() }.distinctBy { it.sleepId },
+                    feeds = feeds.map { it.toEntity() },
+                    feedSettings = file.feedSettings?.let { FeedSettings(it.onHome, it.unit?.let(VolumeUnit::valueOf), it.ask) },
                 ),
             )
         } catch (_: DateTimeException) {
@@ -186,7 +241,7 @@ class BackupRepository(
 
     /** Replaces everything with [backup], after saving what is here now so it can be undone. */
     suspend fun restore(backup: CheckedBackup) {
-        if (db.baby().get() == null && db.sleeps().all().isEmpty()) {
+        if (db.baby().get() == null && db.sleeps().all().isEmpty() && db.feeds().all().isEmpty()) {
             undoFile.delete()
         } else {
             val temporary = File(undoFile.path + ".new")
@@ -221,9 +276,11 @@ class BackupRepository(
             db.sleeps().putAll(backup.sleeps)
             db.imports().putAll(backup.imports)
             db.predictions().putAll(backup.predictions)
+            db.feeds().putAll(backup.feeds)
         }
         settings.setManualWindow(backup.manualWindow)
         backup.alerts?.let { settings.setAlerts(it) }
+        backup.feedSettings?.let { settings.setFeeds(it) }
         backup.clockFormat?.let { settings.setClockFormat(it) }
         onChanged()
     }
@@ -233,6 +290,7 @@ class BackupRepository(
         db.baby().delete()
         db.imports().deleteAll()
         db.predictions().deleteAll()
+        db.feeds().deleteAll()
     }
 
     private fun consistent(rows: List<SleepEntity>): Boolean {
@@ -242,6 +300,21 @@ class BackupRepository(
         // running sleep, and only as the latest.
         return rows.sortedBy { it.startMs }.map { it.toModel() }.zipWithNext().none { (a, b) -> SleepRules.overlap(a, b) }
     }
+}
+
+/** Overlaps are allowed, because imported feeds may overlap. */
+private fun consistentFeeds(feeds: List<Feed>): Boolean =
+    feeds.distinctBy { it.id }.size == feeds.size && feeds.count { it.isRunning } <= 1 && feeds.all(::consistent)
+
+private fun consistent(feed: Feed): Boolean {
+    val end = feed.end
+    val amount = feed.amount
+    return !feed.left.isNegative && !feed.right.isNegative &&
+        (end == null || end >= feed.start) &&
+        (amount == null || (amount.value > 0 && amount.value.isFinite())) &&
+        // Only the span being timed may be open.
+        feed.spans.dropLast(1).none { it.to == null } &&
+        feed.spans.none { span -> span.to?.let { it < span.from } ?: false }
 }
 
 private fun text(ms: Long): String = Instant.ofEpochMilli(ms).toString()
@@ -294,6 +367,51 @@ private fun BackupAlerts.toModel(): AlertSettings {
     require(leadMinutes in 0..120)
     val quiet = if (quietFrom != null && quietTo != null) QuietHours(LocalTime.parse(quietFrom), LocalTime.parse(quietTo)) else null
     return AlertSettings(on, Duration.ofMinutes(leadMinutes.toLong()), quiet)
+}
+
+private fun Feed.toBackup() = BackupFeed(
+    id = id,
+    kind = kind.name,
+    start = start.toString(),
+    zone = zone.id,
+    end = end?.toString(),
+    leftSeconds = left.seconds,
+    rightSeconds = right.seconds,
+    lastSide = lastSide?.name,
+    amount = amount?.value,
+    unit = amount?.unit?.name,
+    contents = contents?.name,
+    notes = notes,
+    source = source.name,
+    created = createdAt.toString(),
+    updated = updatedAt.toString(),
+    importId = importId,
+    running = spans.map { it.toSaved() },
+    confirmed = confirmedAt?.toString(),
+)
+
+/** Throws if any value makes no sense, which [BackupRepository.check] reports as damage. */
+private fun BackupFeed.toModel(): Feed {
+    require(id.isNotBlank() && (amount == null) == (unit == null))
+    return Feed(
+        id = id,
+        kind = FeedKind.valueOf(kind),
+        start = Instant.parse(start),
+        zone = ZoneId.of(zone),
+        end = end?.let(Instant::parse),
+        left = Duration.ofSeconds(leftSeconds),
+        right = Duration.ofSeconds(rightSeconds),
+        lastSide = lastSide?.let(Side::valueOf),
+        amount = if (amount != null && unit != null) Amount(amount, VolumeUnit.valueOf(unit)) else null,
+        contents = contents?.let(Contents::valueOf),
+        notes = notes,
+        source = FeedSource.valueOf(source),
+        createdAt = Instant.parse(created),
+        updatedAt = Instant.parse(updated),
+        importId = importId,
+        spans = running.map { it.toModel() },
+        confirmedAt = confirmed?.let(Instant::parse),
+    )
 }
 
 private fun ImportEntity.toBackup() =

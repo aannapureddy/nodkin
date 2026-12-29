@@ -129,15 +129,16 @@ interface PredictionDao {
 }
 
 @Database(
-    entities = [SleepEntity::class, BabyEntity::class, ImportEntity::class, PredictionEntity::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [SleepEntity::class, BabyEntity::class, ImportEntity::class, PredictionEntity::class, FeedEntity::class],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class NodkinDatabase : RoomDatabase() {
     abstract fun sleeps(): SleepDao
     abstract fun baby(): BabyDao
     abstract fun imports(): ImportDao
     abstract fun predictions(): PredictionDao
+    abstract fun feeds(): FeedDao
 
     companion object {
         // No destructive fallback: a missing migration must crash in testing, never erase naps.
