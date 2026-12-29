@@ -92,7 +92,7 @@ fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onAdd: (Gap) 
                 go(it)
             }
         } else {
-            DayView(days.single(), loaded, now, onOpenSleep, onAdd)
+            DayView(days.single(), loaded, state.prediction, now, onOpenSleep, onAdd)
         }
     }
 }

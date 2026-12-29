@@ -2,6 +2,7 @@ package app.nodkin.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,9 @@ import app.nodkin.ui.backup.rememberRestore
 import app.nodkin.ui.calendar.CalendarScreen
 import app.nodkin.ui.edit.EditScreen
 import app.nodkin.ui.home.HomeScreen
+import app.nodkin.ui.imports.ImportScreen
+import app.nodkin.ui.imports.ImportViewModel
+import app.nodkin.ui.imports.PickExport
 import app.nodkin.ui.settings.SettingsScreen
 import app.nodkin.ui.setup.BabyForm
 import app.nodkin.ui.theme.NodkinColors
@@ -80,6 +84,9 @@ private data object Settings : NavKey
 private data object Calendar : NavKey
 
 @Serializable
+private data object Import : NavKey
+
+@Serializable
 private data object EditBaby : NavKey
 
 @Serializable
@@ -87,8 +94,9 @@ private data class EditSleep(val id: String?, val fromMs: Long? = null, val toMs
 
 private val Tabs = listOf(Home, Calendar, Settings)
 
+/** [shared] is a file another app has just sent, until [onSharedTaken]. */
 @Composable
-fun NodkinUi() {
+fun NodkinUi(shared: Uri?, onSharedTaken: () -> Unit) {
     val model = viewModel<MainViewModel>()
     val state = model.state.collectAsStateWithLifecycle().value
 
@@ -104,7 +112,7 @@ fun NodkinUi() {
             if (state.baby == null) {
                 Setup(model)
             } else {
-                Screens(state, model)
+                Screens(state, model, shared, onSharedTaken)
             }
         }
     }
@@ -127,7 +135,9 @@ private fun Setup(model: MainViewModel) {
 }
 
 @Composable
-private fun Screens(state: MainState, model: MainViewModel) {
+private fun Screens(state: MainState, model: MainViewModel, shared: Uri?, onSharedTaken: () -> Unit) {
+    val imports = viewModel<ImportViewModel>()
+    val lastImport by imports.latest.collectAsStateWithLifecycle()
     val stack = rememberNavBackStack(Home)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -136,6 +146,24 @@ private fun Screens(state: MainState, model: MainViewModel) {
     val words = LocalTimeText.current
     val askForNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) model.refreshOutside()
+    }
+
+    fun tell(message: String) {
+        scope.launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Long) }
+    }
+
+    fun openImport(uri: Uri) = imports.open(
+        uri,
+        onReady = { if (Import !in stack) stack.add(Import) },
+        onProblem = { tell(res.getString(it)) },
+    )
+
+    val pickExport = rememberLauncherForActivityResult(PickExport()) { uri -> uri?.let(::openImport) }
+    LaunchedEffect(shared) {
+        if (shared != null) {
+            onSharedTaken()
+            openImport(shared)
+        }
     }
 
     // Opening the app during a sleep goes straight to the timer.
@@ -178,6 +206,17 @@ private fun Screens(state: MainState, model: MainViewModel) {
         }
     }
 
+    fun upForDay(sleep: Sleep) = model.save(sleep.copy(upForDay = true)) {
+        scope.launch {
+            val answer = snackbar.showSnackbar(
+                message = res.getString(R.string.up_for_day_done),
+                actionLabel = res.getString(R.string.undo),
+                duration = SnackbarDuration.Long,
+            )
+            if (answer == SnackbarResult.ActionPerformed) model.save(sleep) {}
+        }
+    }
+
     val top = stack.lastOrNull()
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -210,6 +249,9 @@ private fun Screens(state: MainState, model: MainViewModel) {
                         onOpenTimer = ::openTimer,
                         onOpenSleep = { stack.add(EditSleep(it.id)) },
                         onAddPast = { stack.add(EditSleep(null)) },
+                        onUpForDay = ::upForDay,
+                        onSetWindow = { stack.add(Settings) },
+                        onImport = { pickExport.launch(PickExport.AnyFile) },
                     )
                 }
                 entry<Timer> {
@@ -246,9 +288,34 @@ private fun Screens(state: MainState, model: MainViewModel) {
                 }
                 entry<Settings> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
-                    SettingsScreen(state, version, { stack.add(EditBaby) }, model::setClockFormat) { message ->
-                        scope.launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Long) }
-                    }
+                    SettingsScreen(
+                        state = state,
+                        version = version,
+                        lastImport = lastImport,
+                        onEditBaby = { stack.add(EditBaby) },
+                        onClockFormat = model::setClockFormat,
+                        onManualWindow = model::setManualWindow,
+                        onImport = { pickExport.launch(PickExport.AnyFile) },
+                        onUndoImport = { id -> imports.undo(id) { tell(res.getString(R.string.import_undone)) } },
+                        tell = ::tell,
+                    )
+                }
+                entry<Import> {
+                    // The chosen file isn't kept if Android closes the app, so there is nothing to show then.
+                    LaunchedEffect(Unit) { if (imports.preview == null) back() }
+                    ImportScreen(
+                        model = imports,
+                        onImport = {
+                            imports.save(
+                                onDone = { count ->
+                                    while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                                    tell(res.getQuantityString(R.plurals.imported, count, count))
+                                },
+                                onProblem = { tell(res.getString(it)) },
+                            )
+                        },
+                        onCancel = ::back,
+                    )
                 }
                 entry<EditBaby> {
                     BabyForm(

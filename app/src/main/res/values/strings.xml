@@ -42,6 +42,24 @@
     <string name="no_sleeps_title">No sleeps yet</string>
     <string name="no_sleeps_text">Tap the button when your baby falls asleep.</string>
     <string name="cues_first">Your baby\'s sleepy cues come first.</string>
+    <string name="next_nap">Next nap, likely</string>
+    <string name="next_nap_passed">The nap was likely</string>
+    <string name="bedtime_next">Bedtime next</string>
+    <string name="around">around %1$s</string>
+    <string name="based_on_age">Based on age.</string>
+    <string name="based_on_manual">Based on the wake window you set.</string>
+    <plurals name="based_on_naps">
+        <item quantity="one">Based on %1$d recent nap and age.</item>
+        <item quantity="other">Based on %1$d recent naps and age.</item>
+    </plurals>
+    <string name="after_short_nap">A little sooner after a short nap.</string>
+    <string name="too_early">Too early to predict; follow sleepy cues.</string>
+    <string name="no_estimate_at_night">No nap estimate at night.</string>
+    <string name="up_for_day">Up for the day</string>
+    <string name="up_for_day_done">Day started</string>
+    <string name="needs_window">From 13 months, set a wake window to see estimates.</string>
+    <string name="set_window">Set a wake window</string>
+    <string name="bar_spoken">Awake %1$s. The nap is likely from %2$s.</string>
     <string name="start_nap">Start nap</string>
     <string name="start_night">Start night sleep</string>
     <string name="baby_awake">Baby is awake</string>
@@ -71,6 +89,62 @@
     <string name="nothing_that_day">Nothing logged. Tap a time to add a sleep.</string>
     <string name="no_naps">No naps</string>
     <string name="add_between">Add a sleep, %1$s</string>
+
+    <string name="likely_around">Likely around %1$s</string>
+
+    <!-- Import -->
+    <string name="import_huckleberry">Import from Huckleberry</string>
+    <string name="import_detail">Bring in past sleeps from a CSV export</string>
+    <string name="import_undo">Undo the last import</string>
+    <plurals name="import_undo_detail">
+        <item quantity="one">%1$d sleep. %2$s</item>
+        <item quantity="other">%1$d sleeps. %2$s</item>
+    </plurals>
+    <string name="import_undo_question">Undo this import?</string>
+    <string name="import_undo_text">Every sleep it added will be deleted, including any you edited since. Sleeps it replaced come back.</string>
+    <string name="import_undo_yes">Undo import</string>
+    <string name="import_undone">Import undone</string>
+    <string name="import_title">Check before importing</string>
+    <plurals name="import_range" tools:ignore="ImpliedQuantity">
+        <item quantity="one">sleep to import, %1$s</item>
+        <item quantity="other">sleeps to import, %1$s to %2$s</item>
+    </plurals>
+    <string name="import_nothing">No sleeps to import from this file.</string>
+    <string name="import_nothing_new">Nothing new. These sleeps are already in Nodkin.</string>
+    <string name="import_naps">Naps</string>
+    <string name="import_nights">Night sleeps</string>
+    <string name="import_duplicates">Already in Nodkin</string>
+    <string name="import_skipped">%1$s, skipped</string>
+    <string name="import_no_type">No type</string>
+    <string name="import_overlap_title">These overlap. Which is right?</string>
+    <string name="import_clash_title">These overlap sleeps in Nodkin</string>
+    <string name="import_clash_text">Nodkin keeps its own unless you change it here.</string>
+    <string name="import_from_nodkin">Nodkin: %1$s</string>
+    <string name="import_from_file">File: %1$s</string>
+    <string name="import_clash_running">%1$s overlaps the sleep running now, so it was left out.</string>
+    <plurals name="import_left_out">
+        <item quantity="one">%1$d sleep left out</item>
+        <item quantity="other">%1$d sleeps left out</item>
+    </plurals>
+    <string name="import_blank">blank</string>
+    <string name="import_bad_time">A time is missing or can\'t be read. Start: %1$s. End: %2$s.</string>
+    <string name="import_bad_order">The end isn\'t after the start. Start: %1$s. End: %2$s.</string>
+    <string name="import_future">%1$s, %2$s is in the future. Check the time zone.</string>
+    <string name="import_inside">%1$s, %2$s sits inside a longer sleep, %3$s. We kept the longer one.</string>
+    <string name="time_zone">Time zone</string>
+    <string name="find_city">Find a city</string>
+    <string name="import_undo_later">You can undo this import later.</string>
+    <plurals name="import_button">
+        <item quantity="one">Import %1$d sleep</item>
+        <item quantity="other">Import %1$d sleeps</item>
+    </plurals>
+    <plurals name="imported">
+        <item quantity="one">Imported %1$d sleep</item>
+        <item quantity="other">Imported %1$d sleeps</item>
+    </plurals>
+    <string name="not_huckleberry">That file isn\'t a Huckleberry export. Nothing was changed.</string>
+    <string name="file_unreadable">That file couldn\'t be opened. Nothing was changed.</string>
+    <string name="import_changed">Your sleeps changed while this was open. Check again, then import.</string>
 
     <!-- Timer -->
     <!-- An ordinal, like "Chapter 4", so it has no plural. -->
@@ -156,6 +230,13 @@
     <string name="clock_24">24-hour</string>
     <string name="safe_sleep">Safe sleep guide</string>
     <string name="safe_sleep_source">American Academy of Pediatrics, opens in your browser</string>
+    <string name="prediction">Prediction</string>
+    <string name="wake_window">Wake window</string>
+    <string name="wake_window_why">How long your baby stays awake between sleeps</string>
+    <string name="automatic">Automatic</string>
+    <string name="my_own">My own</string>
+    <string name="shorter">5 minutes shorter</string>
+    <string name="longer">5 minutes longer</string>
     <string name="your_data">Your data</string>
     <string name="back_up">Back up</string>
     <string name="back_up_never">No backup yet. Nodkin keeps your data only on this phone.</string>

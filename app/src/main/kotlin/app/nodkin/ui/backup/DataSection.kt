@@ -23,6 +23,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.nodkin.R
 import app.nodkin.data.BackupCheck
 import app.nodkin.data.CheckedBackup
+import app.nodkin.data.ImportEntity
 import app.nodkin.nodkin
 import app.nodkin.ui.ConfirmDialog
 import app.nodkin.ui.LocalTimeText
@@ -136,13 +137,20 @@ fun rememberRestore(model: DataViewModel, replaces: Boolean, say: (Int) -> Unit)
 }
 
 @Composable
-fun DataSection(today: LocalDate, tell: (String) -> Unit) {
+fun DataSection(
+    today: LocalDate,
+    lastImport: ImportEntity?,
+    onImport: () -> Unit,
+    onUndoImport: (String) -> Unit,
+    tell: (String) -> Unit,
+) {
     val model = viewModel<DataViewModel>()
     val words = LocalTimeText.current
     val res = LocalResources.current
     val lastBackup by model.lastBackup.collectAsStateWithLifecycle()
     var deleting by remember { mutableStateOf(false) }
     var undoing by remember { mutableStateOf(false) }
+    var undoingImport by remember { mutableStateOf(false) }
     val say: (Int) -> Unit = { tell(res.getString(it)) }
 
     val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -157,6 +165,11 @@ fun DataSection(today: LocalDate, tell: (String) -> Unit) {
 
     Column {
         SectionTitle(stringResource(R.string.your_data))
+        SettingRow(stringResource(R.string.import_huckleberry), stringResource(R.string.import_detail), onClick = onImport)
+        lastImport?.let {
+            val detail = pluralStringResource(R.plurals.import_undo_detail, it.count, it.count, moment(Instant.ofEpochMilli(it.atMs)))
+            SettingRow(stringResource(R.string.import_undo), detail) { undoingImport = true }
+        }
         SettingRow(
             stringResource(R.string.back_up),
             lastBackup?.let { stringResource(R.string.back_up_last, moment(it)) } ?: stringResource(R.string.back_up_never),
@@ -169,6 +182,19 @@ fun DataSection(today: LocalDate, tell: (String) -> Unit) {
         HorizontalDivider(color = NodkinColors.Line)
     }
 
+    if (undoingImport && lastImport != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.import_undo_question),
+            text = stringResource(R.string.import_undo_text),
+            confirm = stringResource(R.string.import_undo_yes),
+            dismiss = stringResource(R.string.keep),
+            onConfirm = {
+                undoingImport = false
+                onUndoImport(lastImport.id)
+            },
+            onDismiss = { undoingImport = false },
+        )
+    }
     if (undoing) {
         ConfirmDialog(
             title = stringResource(R.string.undo_restore_question),

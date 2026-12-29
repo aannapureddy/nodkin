@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.data.Baby
 import app.nodkin.data.ClockFormat
+import app.nodkin.data.Prediction
 import app.nodkin.data.SaveResult
 import app.nodkin.data.toEntity
 import app.nodkin.data.toModel
@@ -33,6 +34,8 @@ data class MainState(
     val running: Sleep?,
     val lastEnded: Sleep?,
     val today: Today,
+    val prediction: Prediction?,
+    val manualWindow: Int?,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -59,11 +62,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         nodkin.sleeps.lastEnded,
         today,
     ) { baby, clock, running, lastEnded, today ->
-        MainState(baby?.toModel(), clock, running, lastEnded, today)
+        MainState(baby?.toModel(), clock, running, lastEnded, today, prediction = null, manualWindow = null)
+    }.combine(nodkin.predictions.current) { state, prediction ->
+        state.copy(prediction = prediction)
+    }.combine(nodkin.settings.manualWindow) { state, window ->
+        state.copy(manualWindow = window)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun saveBaby(baby: Baby) {
-        viewModelScope.launch { nodkin.db.baby().put(baby.toEntity(Instant.now())) }
+        viewModelScope.launch {
+            nodkin.db.baby().put(baby.toEntity(Instant.now()))
+            nodkin.refresh()
+        }
+    }
+
+    fun setManualWindow(minutes: Int?) {
+        viewModelScope.launch {
+            nodkin.settings.setManualWindow(minutes)
+            nodkin.refresh()
+        }
     }
 
     fun setClockFormat(format: ClockFormat) {

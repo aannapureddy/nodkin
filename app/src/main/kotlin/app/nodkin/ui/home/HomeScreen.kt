@@ -56,6 +56,9 @@ fun HomeScreen(
     onOpenTimer: () -> Unit,
     onOpenSleep: (Sleep) -> Unit,
     onAddPast: () -> Unit,
+    onUpForDay: (Sleep) -> Unit,
+    onSetWindow: () -> Unit,
+    onImport: () -> Unit,
 ) {
     val now by rememberNow()
     val words = LocalTimeText.current
@@ -80,7 +83,7 @@ fun HomeScreen(
                 }
             }
             Spacer(Modifier.height(32.dp))
-            if (running != null) Asleep(running, now, onOpenTimer) else Awake(state.lastEnded, now, state)
+            if (running != null) Asleep(running, now, onOpenTimer) else Awake(state.lastEnded, now, state, onUpForDay, onSetWindow, onImport)
             Spacer(Modifier.height(28.dp))
             TodayList(Day(state.today.date, state.today.zone).parts(state.today.sleeps, now), state, onOpenTimer, onOpenSleep)
             QuietButton(stringResource(R.string.add_past), onAddPast, Modifier.align(Alignment.CenterHorizontally))
@@ -112,26 +115,37 @@ private fun Asleep(running: Sleep, now: Instant, onOpenTimer: () -> Unit) {
 }
 
 @Composable
-private fun Awake(last: Sleep?, now: Instant, state: MainState) {
+private fun Awake(
+    last: Sleep?,
+    now: Instant,
+    state: MainState,
+    onUpForDay: (Sleep) -> Unit,
+    onSetWindow: () -> Unit,
+    onImport: () -> Unit,
+) {
     val words = LocalTimeText.current
     val woke = last?.end
     if (woke == null) {
         Text(stringResource(R.string.no_sleeps_title), style = NodkinText.Title)
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.no_sleeps_text), color = NodkinColors.Quiet)
+        Spacer(Modifier.height(16.dp))
+        OutlineButton(stringResource(R.string.import_huckleberry), onImport, Modifier.fillMaxWidth())
     } else {
         val awake = clockLength(woke, now)
         if (awake < LongestBelievableAwakeTime) {
             Text(stringResource(R.string.awake_since, words.time(woke)), color = NodkinColors.Awake)
             BigNumber(words.length(awake), words.spokenLength(awake), NodkinColors.Text, 84.sp)
+            state.prediction?.let {
+                Spacer(Modifier.height(16.dp))
+                NextNap(it.outlook, now, onUpForDay, onSetWindow)
+            }
         } else {
             Text(stringResource(R.string.last_sleep_ended), color = NodkinColors.Quiet)
             Text(words.day(woke.atZone(words.zone).toLocalDate(), state.today.date), style = NodkinText.Title)
             Text(words.time(woke), style = NodkinText.Title)
         }
     }
-    Spacer(Modifier.height(12.dp))
-    Text(stringResource(R.string.cues_first), style = NodkinText.Small, color = NodkinColors.Quiet)
 }
 
 @Composable

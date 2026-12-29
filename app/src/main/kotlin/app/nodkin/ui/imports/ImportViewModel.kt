@@ -1,0 +1,122 @@
+package app.nodkin.ui.imports
+
+import android.app.Application
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.nodkin.R
+import app.nodkin.core.huckleberry.HuckleberryFile
+import app.nodkin.core.huckleberry.ImportChoices
+import app.nodkin.core.huckleberry.ImportPreview
+import app.nodkin.nodkin
+import java.io.IOException
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Holds the chosen file until the parent imports it or cancels. */
+class ImportViewModel(app: Application) : AndroidViewModel(app) {
+    private val imports = app.nodkin.imports
+    private val files = app.contentResolver
+    private var file: HuckleberryFile? = null
+    private var zone: ZoneId = ZoneId.systemDefault()
+    private var choices = ImportChoices()
+
+    val latest = imports.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    var fileName by mutableStateOf("")
+        private set
+    var preview by mutableStateOf<ImportPreview?>(null)
+        private set
+
+    /** Reads the file and makes a preview. Nothing is saved yet. */
+    fun open(uri: Uri, onReady: () -> Unit, onProblem: (Int) -> Unit) {
+        viewModelScope.launch {
+            val problem = try {
+                val text = withContext(Dispatchers.IO) { read(uri) }
+                val read = text?.let { withContext(Dispatchers.Default) { HuckleberryFile.read(it) } }
+                if (read == null) {
+                    R.string.not_huckleberry
+                } else {
+                    file = read
+                    zone = ZoneId.systemDefault()
+                    choices = ImportChoices()
+                    fileName = withContext(Dispatchers.IO) { name(uri) }
+                    refresh()
+                    null
+                }
+            } catch (_: IOException) {
+                R.string.file_unreadable
+            } catch (_: SecurityException) {
+                R.string.file_unreadable
+            }
+            if (problem == null) onReady() else onProblem(problem)
+        }
+    }
+
+    fun setZone(zone: ZoneId) {
+        this.zone = zone
+        change { ImportChoices() }
+    }
+
+    fun keepSecond(key: Int, second: Boolean) = change { it.copy(overlaps = it.overlaps + (key to second)) }
+
+    fun useFile(key: Int, use: Boolean) = change { it.copy(useFile = if (use) it.useFile + key else it.useFile - key) }
+
+    /** Saves the preview exactly as shown. */
+    fun save(onDone: (Int) -> Unit, onProblem: (Int) -> Unit) {
+        val shown = preview ?: return
+        viewModelScope.launch {
+            if (imports.save(shown)) {
+                onDone(shown.sleeps.size)
+                close()
+            } else {
+                refresh()
+                onProblem(R.string.import_changed)
+            }
+        }
+    }
+
+    fun undo(id: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            imports.undo(id)
+            onDone()
+        }
+    }
+
+    fun close() {
+        file = null
+        preview = null
+    }
+
+    private fun change(update: (ImportChoices) -> ImportChoices) {
+        choices = update(choices)
+        viewModelScope.launch { refresh() }
+    }
+
+    private suspend fun refresh() {
+        file?.let { preview = imports.preview(it, zone, choices) }
+    }
+
+    /** The file as text, or null if it is far too big to be an export. */
+    private fun read(uri: Uri): String? {
+        val stream = files.openInputStream(uri) ?: throw IOException("No stream")
+        val bytes = stream.use { it.readNBytes(MOST_BYTES + 1) }
+        return if (bytes.size > MOST_BYTES) null else bytes.decodeToString()
+    }
+
+    private fun name(uri: Uri): String =
+        files.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { row ->
+            if (row.moveToFirst()) row.getString(0) else null
+        }.orEmpty()
+
+    private companion object {
+        const val MOST_BYTES = 20_000_000
+    }
+}
