@@ -1,0 +1,131 @@
+package app.nodkin.core.feed
+
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+/** Why a feed can't be saved. */
+sealed interface FeedProblem {
+    data object NoMinutes : FeedProblem
+
+    data object InTheFuture : FeedProblem
+
+    data object NoAmount : FeedProblem
+
+    data class Overlaps(val other: Feed) : FeedProblem
+}
+
+object FeedRules {
+    /**
+     * Returns the first problem with saving [candidate] beside [others], or null if it is fine.
+     * [old] is the saved version, if there is one. What it already lacks or overlaps is not held
+     * against it, so a note can be added to any imported feed.
+     */
+    fun check(candidate: Feed, old: Feed?, others: List<Feed>, now: Instant): FeedProblem? {
+        if (candidate.kind == FeedKind.BOTTLE) {
+            return when {
+                candidate.start > now -> FeedProblem.InTheFuture
+                candidate.amount != null && candidate.amount.value <= 0 -> FeedProblem.NoAmount
+                else -> null
+            }
+        }
+        val sameTimes = old != null && old.kind == candidate.kind && old.start == candidate.start &&
+            old.left == candidate.left && old.right == candidate.right
+        if (candidate.isRunning || sameTimes) return null
+        if (candidate.total(now).isZero) return FeedProblem.NoMinutes
+        if (candidate.start > now || (candidate.end ?: candidate.start) > now) return FeedProblem.InTheFuture
+        return others.filter { it.id != candidate.id }.sortedBy { it.start }.firstOrNull { overlap(candidate, it) }?.let(FeedProblem::Overlaps)
+    }
+
+    /**
+     * True if two breast feeds share time. Compared by clock minute, because typed feeds have no
+     * seconds, so feeds that only touch are fine. A bottle is a moment and never overlaps.
+     */
+    fun overlap(a: Feed, b: Feed): Boolean {
+        if (a.kind == FeedKind.BOTTLE || b.kind == FeedKind.BOTTLE) return false
+        return minute(a.start) < endMinute(b) && minute(b.start) < endMinute(a)
+    }
+
+    private fun minute(at: Instant) = at.truncatedTo(ChronoUnit.MINUTES)
+
+    private fun endMinute(feed: Feed) = if (feed.isRunning) Instant.MAX else minute(feed.end ?: feed.start)
+
+    /** Makes a breast feed from typed minutes. */
+    fun typed(id: String, start: Instant, zone: ZoneId, left: Duration, right: Duration, lastSide: Side?, now: Instant) = Feed(
+        id = id,
+        kind = FeedKind.BREAST,
+        start = start,
+        zone = zone,
+        end = start + left + right,
+        left = left,
+        right = right,
+        lastSide = lastSide(left, right, lastSide),
+        source = FeedSource.TYPED,
+        createdAt = now,
+    )
+
+    /** Changes a finished feed's times. The end moves by the same amount, which keeps any pauses. */
+    fun retimed(feed: Feed, start: Instant, left: Duration, right: Duration, lastSide: Side?): Feed {
+        val before = feed.left + feed.right
+        val after = left + right
+        val paused = feed.end?.let { Duration.between(feed.start, it) - before }?.coerceAtLeast(Duration.ZERO) ?: Duration.ZERO
+        val unchanged = start == feed.start && after == before
+        return feed.copy(
+            start = start,
+            end = if (unchanged) feed.end else start + after + paused,
+            left = left,
+            right = right,
+            lastSide = lastSide(left, right, lastSide),
+        )
+    }
+
+    /** With minutes on one side only, that side was last, whatever else was chosen. */
+    fun lastSide(left: Duration, right: Duration, chosen: Side?): Side? = when {
+        !left.isZero && right.isZero -> Side.LEFT
+        left.isZero && !right.isZero -> Side.RIGHT
+        else -> chosen
+    }
+}
+
+/** One line of the last sides on Home. */
+sealed interface SideRow {
+    val feed: Feed
+
+    data class Known(override val feed: Feed, val side: Side, val length: Duration) : SideRow
+
+    /** Both sides were used, but not in a known order. */
+    data class OrderNotRecorded(override val feed: Feed) : SideRow
+
+    data class SideNotRecorded(override val feed: Feed) : SideRow
+}
+
+object LastSides {
+    /** The last [count] sides, newest first. Each side appears once per feed, however often it was switched. */
+    fun of(feeds: List<Feed>, count: Int, now: Instant): List<SideRow> {
+        val newest = feeds.filter { it.kind == FeedKind.BREAST }.sortedByDescending { it.start }
+        val rows = mutableListOf<SideRow>()
+        if (newest.isNotEmpty() && sides(newest.first(), now).isEmpty()) rows += SideRow.SideNotRecorded(newest.first())
+        var found = 0
+        for (feed in newest) {
+            for (row in sides(feed, now)) {
+                if (found >= count) return rows
+                rows += row
+                found += if (row is SideRow.OrderNotRecorded) 2 else 1
+            }
+        }
+        return rows
+    }
+
+    /** The sides of one feed, last used first. Empty when no side was recorded. */
+    fun sides(feed: Feed, now: Instant): List<SideRow> {
+        fun row(side: Side) = SideRow.Known(feed, side, feed.time(side, now))
+        val used = Side.entries.filter { !feed.time(it, now).isZero }
+        val last = feed.currentSide ?: feed.lastSide
+        return when {
+            last != null -> listOf(row(last)) + used.filter { it != last }.map(::row)
+            used.size == 2 -> listOf(SideRow.OrderNotRecorded(feed))
+            else -> used.map(::row)
+        }
+    }
+}

@@ -1,0 +1,118 @@
+package app.nodkin.core.feed
+
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** The last-side, overlap and bottle tests from the feed spec. The data is invented. */
+class FeedRulesTest {
+    private val zone = ZoneId.of("America/Los_Angeles")
+
+    private fun at(time: String, day: Int = 7): Instant = LocalDate.of(2026, 12, day).atTime(LocalTime.parse(time)).atZone(zone).toInstant()
+    private fun min(minutes: Long): Duration = Duration.ofMinutes(minutes)
+    private val now = at("14:47")
+
+    private fun breast(time: String, left: Long, right: Long, last: Side? = null) =
+        FeedRules.typed(time, at(time), zone, min(left), min(right), last, now)
+
+    private fun bottle(time: String, amount: Amount?) = Feed(time, FeedKind.BOTTLE, at(time), zone, amount = amount)
+
+    private fun known(feed: Feed, side: Side, minutes: Long) = SideRow.Known(feed, side, min(minutes))
+
+    @Test
+    fun `11 and 12 - the last three sides, whatever bottles came between`() {
+        val morning = breast("10:02", 11, 0)
+        val noon = breast("12:37", 14, 9, Side.RIGHT)
+        val expected = listOf(known(noon, Side.RIGHT, 9), known(noon, Side.LEFT, 14), known(morning, Side.LEFT, 11))
+        assertEquals(expected, LastSides.of(listOf(morning, noon), 3, now))
+        assertEquals(expected, LastSides.of(listOf(morning, bottle("08:27", Amount(90.0, VolumeUnit.ML)), noon), 3, now))
+    }
+
+    @Test
+    fun `13 - each side appears once per feed`() {
+        var feed = FeedTimer.start("a", Side.LEFT, at("13:00"), zone)
+        feed = FeedTimer.time(feed, Side.RIGHT, at("13:05"))
+        feed = FeedTimer.time(feed, Side.LEFT, at("13:13"))
+        feed = FeedTimer.finish(feed, at("13:16"))
+        assertEquals(listOf(known(feed, Side.LEFT, 8), known(feed, Side.RIGHT, 8)), LastSides.of(listOf(feed), 3, now))
+    }
+
+    @Test
+    fun `24 - unknown order fills two of the three`() {
+        val both = breast("09:00", 12, 8)
+        val right = breast("06:10", 0, 10)
+        val older = breast("01:00", 5, 0)
+        assertEquals(listOf(SideRow.OrderNotRecorded(both), known(right, Side.RIGHT, 10)), LastSides.of(listOf(both, right, older), 3, now))
+    }
+
+    @Test
+    fun `a newest feed without a side is shown, then the known ones`() {
+        val none = Feed("n", FeedKind.BREAST, at("13:00"), zone, source = FeedSource.IMPORTED)
+        val zero = Feed("z", FeedKind.BREAST, at("12:00"), zone, lastSide = Side.RIGHT, source = FeedSource.IMPORTED)
+        val left = breast("10:00", 5, 0)
+        assertEquals(listOf(SideRow.SideNotRecorded(none), known(zero, Side.RIGHT, 0), known(left, Side.LEFT, 5)), LastSides.of(listOf(left, zero, none), 3, now))
+        assertEquals("only the newest", listOf(known(left, Side.LEFT, 5)), LastSides.of(listOf(left, none.copy(start = at("08:00"))), 3, now))
+    }
+
+    @Test
+    fun `22 - an overlap is refused, touching is fine`() {
+        val saved = breast("13:20", 10, 0)
+        val typed = breast("13:15", 14, 9, Side.RIGHT)
+        assertEquals(FeedProblem.Overlaps(saved), FeedRules.check(typed, null, listOf(saved), now))
+        assertNull(FeedRules.check(breast("13:15", 5, 0), null, listOf(saved), now))
+        assertNull(FeedRules.check(bottle("13:22", null), null, listOf(saved), now))
+        val running = FeedTimer.start("r", Side.LEFT, at("14:00"), zone)
+        assertEquals(FeedProblem.Overlaps(running), FeedRules.check(breast("13:55", 10, 0), null, listOf(running), now))
+    }
+
+    @Test
+    fun `other reasons to refuse`() {
+        assertEquals(FeedProblem.NoMinutes, FeedRules.check(breast("13:00", 0, 0), null, emptyList(), now))
+        assertEquals(FeedProblem.InTheFuture, FeedRules.check(breast("14:40", 10, 0), null, emptyList(), now))
+        assertEquals(FeedProblem.InTheFuture, FeedRules.check(bottle("15:00", null), null, emptyList(), now))
+        assertEquals(FeedProblem.NoAmount, FeedRules.check(bottle("13:00", Amount(0.0, VolumeUnit.ML)), null, emptyList(), now))
+    }
+
+    @Test
+    fun `an imported feed can be given a note whatever it lacks`() {
+        val none = Feed("n", FeedKind.BREAST, at("13:00"), zone, source = FeedSource.IMPORTED)
+        assertNull(FeedRules.check(none.copy(notes = "x"), none, emptyList(), now))
+        val overlapping = breast("13:20", 10, 0)
+        val other = breast("13:25", 10, 0)
+        assertNull(FeedRules.check(overlapping.copy(notes = "x"), overlapping, listOf(other), now))
+    }
+
+    @Test
+    fun `14 - editing keeps the last side and the pauses`() {
+        val feed = breast("13:00", 14, 9, Side.RIGHT).copy(end = at("13:30")) // 7 minutes paused
+        assertEquals(feed, FeedRules.retimed(feed, feed.start, feed.left, feed.right, feed.lastSide))
+        val longer = FeedRules.retimed(feed, feed.start, min(16), min(9), Side.RIGHT)
+        assertEquals(at("13:32") to Side.RIGHT, longer.end to longer.lastSide)
+        assertEquals(at("13:20"), FeedRules.retimed(feed, at("12:50"), min(14), min(9), Side.RIGHT).end)
+        assertEquals("one side left", Side.LEFT, FeedRules.retimed(feed, feed.start, min(14), Duration.ZERO, Side.RIGHT).lastSide)
+    }
+
+    @Test
+    fun `19 - a feed across midnight counts on the day it started`() {
+        val feed = FeedRules.typed("a", at("23:50"), zone, min(25), Duration.ZERO, null, at("08:00", 8))
+        assertEquals(at("00:15", 8), feed.end)
+        assertEquals(LocalDate.of(2026, 12, 7), feed.day)
+    }
+
+    @Test
+    fun `17 and 18 - units convert and add up`() {
+        val ninety = Amount(90.0, VolumeUnit.ML)
+        assertEquals(Amount(3.0, VolumeUnit.OZ), ninety.to(VolumeUnit.OZ))
+        assertEquals(ninety, ninety.to(VolumeUnit.ML))
+        val day = listOf(Amount(3.0, VolumeUnit.OZ), Amount(60.0, VolumeUnit.ML))
+        assertEquals(Amount(149.0, VolumeUnit.ML), Amount.total(day, VolumeUnit.ML))
+        assertEquals(Amount(5.0, VolumeUnit.OZ), Amount.total(day, VolumeUnit.OZ))
+        assertEquals(Amount(0.0, VolumeUnit.ML), Amount(5.0, VolumeUnit.ML).plus(-1))
+        assertEquals(Amount(3.5, VolumeUnit.OZ), Amount(3.0, VolumeUnit.OZ).plus(1))
+    }
+}
