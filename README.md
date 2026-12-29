@@ -10,7 +10,7 @@ Nap times are estimates. Your baby's sleepy cues come first.
 ## Set up a Mac to build it
 
 1. Install JDK 17 and the [Android command-line tools](https://developer.android.com/studio#command-line-tools-only).
-2. Install the SDK packages: `platform-tools`, `platforms/android-37.0`, `build-tools/36.0.0`.
+2. Install the SDK packages: `platform-tools`, `platforms/android-37.1`, `build-tools/36.0.0`.
 3. Tell Gradle where they are:
 
    ```sh
