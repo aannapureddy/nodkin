@@ -10,3 +10,10 @@ kotlin {
 dependencies {
     testImplementation(libs.junit)
 }
+
+// Real baby data, ignored by git. Tests that need it skip when the folder is missing.
+val privateFixtures = rootDir.resolve("private-fixtures")
+tasks.test {
+    systemProperty("privateFixtures", privateFixtures.path)
+    if (privateFixtures.isDirectory) inputs.dir(privateFixtures)
+}

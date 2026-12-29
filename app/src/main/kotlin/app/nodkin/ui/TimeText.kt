@@ -24,7 +24,7 @@ import java.util.Locale
  * Turns times and lengths into words, following the clock setting. Every time is shown in [zone], the
  * phone's current one, so after travelling all screens still agree with the clock on the phone.
  */
-class TimeText(private val res: Resources, val is24Hour: Boolean, locale: Locale, val zone: ZoneId) {
+class TimeText(private val res: Resources, val is24Hour: Boolean, private val locale: Locale, val zone: ZoneId) {
     private val timeFormat = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a", locale)
     private val shortTimeFormat = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm", locale)
     private val dayFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEE MMM d"), locale)
@@ -34,6 +34,8 @@ class TimeText(private val res: Resources, val is24Hour: Boolean, locale: Locale
     private val shortDateFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMM d"), locale)
     private val fullDayFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEE MMMM d"), locale)
     private val dayLetterFormat = DateTimeFormatter.ofPattern("EEEEE", locale)
+
+    fun inZone(other: ZoneId) = if (other == zone) this else TimeText(res, is24Hour, locale, other)
 
     fun hour(time: LocalTime): String = hourFormat.format(time)
 

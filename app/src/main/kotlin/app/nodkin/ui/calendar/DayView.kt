@@ -21,9 +21,16 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -39,16 +46,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.nodkin.R
+import app.nodkin.core.predict.PlannedNap
 import app.nodkin.core.sleep.Day
 import app.nodkin.core.sleep.DayPart
 import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
+import app.nodkin.data.Prediction
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 import java.time.Duration
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 private val HourHeight = 72.dp
 private val LabelWidth = 68.dp
@@ -58,11 +68,20 @@ private fun heightOf(length: Duration): Dp = HourHeight * (length.toMillis() / 3
 
 /** One day from midnight to midnight. Tap a sleep to edit it, or an empty stretch to add one. */
 @Composable
-fun DayView(day: Day, sleeps: List<Sleep>, now: Instant, onOpenSleep: (Sleep) -> Unit, onAdd: (Gap) -> Unit) {
+fun DayView(
+    day: Day,
+    sleeps: List<Sleep>,
+    prediction: Prediction?,
+    now: Instant,
+    onOpenSleep: (Sleep) -> Unit,
+    onAdd: (Gap) -> Unit,
+) {
     val words = LocalTimeText.current
     val parts = day.parts(sleeps, now)
     val naps = parts.filter { it.sleep.type == SleepType.NAP }
     val isToday = now >= day.start && now < day.end
+    val minute = now.truncatedTo(ChronoUnit.MINUTES)
+    val planned = remember(prediction, minute, isToday) { if (isToday) prediction?.restOfDay(minute).orEmpty() else emptyList() }
 
     Column(Modifier.fillMaxSize()) {
         val total = naps.fold(Duration.ZERO) { sum, part -> sum + part.length }
@@ -90,6 +109,7 @@ fun DayView(day: Day, sleeps: List<Sleep>, now: Instant, onOpenSleep: (Sleep) ->
             ) {
                 Hours(day)
                 day.gaps(parts, now).forEach { gap -> GapArea(day, gap, onAdd) }
+                planned.forEach { PlannedBlock(day, it) }
                 // Behind the sleeps, so it never crosses the text of one that is running.
                 if (isToday) NowLine(day, now)
                 parts.forEachIndexed { index, part ->
@@ -190,6 +210,35 @@ private fun SleepBlock(day: Day, part: DayPart, room: Instant, onClick: () -> Un
             )
             Text(length, style = bold, color = textColor, maxLines = 1)
         }
+    }
+}
+
+/** A nap that may come later. Dashed, because it is only an estimate. */
+@Composable
+private fun PlannedBlock(day: Day, nap: PlannedNap) {
+    val words = LocalTimeText.current
+    val dash = with(LocalDensity.current) { PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())) }
+    Box(
+        Modifier
+            .offset(y = heightOf(Duration.between(day.start, nap.at)))
+            .padding(start = LabelWidth)
+            .fillMaxWidth()
+            .height(heightOf(nap.length).coerceAtLeast(ReadableHeight))
+            .background(NodkinColors.Ground, RoundedCornerShape(10.dp))
+            .drawBehind {
+                val stroke = 2.dp.toPx()
+                drawRoundRect(
+                    color = NodkinColors.Sleep,
+                    topLeft = Offset(stroke / 2, stroke / 2),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    cornerRadius = CornerRadius(10.dp.toPx()),
+                    style = Stroke(stroke, pathEffect = dash),
+                )
+            }
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(stringResource(R.string.likely_around, words.time(nap.at)), style = NodkinText.Small, color = NodkinColors.Sleep, maxLines = 1)
     }
 }
 

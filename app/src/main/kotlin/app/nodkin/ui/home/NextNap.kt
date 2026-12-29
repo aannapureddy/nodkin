@@ -1,0 +1,118 @@
+package app.nodkin.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.nodkin.R
+import app.nodkin.core.predict.Basis
+import app.nodkin.core.predict.Outlook
+import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.sleep.clockLength
+import app.nodkin.ui.LocalTimeText
+import app.nodkin.ui.OutlineButton
+import app.nodkin.ui.theme.NodkinColors
+import app.nodkin.ui.theme.NodkinText
+import java.time.Duration
+import java.time.Instant
+
+/** What comes next while the baby is awake, or why there is no estimate. */
+@Composable
+fun NextNap(outlook: Outlook, now: Instant, onUpForDay: (Sleep) -> Unit, onSetWindow: () -> Unit) {
+    val words = LocalTimeText.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when (outlook) {
+            is Outlook.Nap -> {
+                WindowBar(outlook, now)
+                Column {
+                    val label = if (now > outlook.to) R.string.next_nap_passed else R.string.next_nap
+                    Text(stringResource(label), style = NodkinText.Small, color = NodkinColors.Quiet)
+                    Text(words.range(outlook.from, outlook.to), style = NodkinText.Title, color = NodkinColors.Sleep)
+                }
+                Reason(outlook.basis)
+            }
+            is Outlook.Bedtime -> {
+                Column {
+                    Text(stringResource(R.string.bedtime_next), style = NodkinText.Small, color = NodkinColors.Quiet)
+                    Text(stringResource(R.string.around, words.time(outlook.at)), style = NodkinText.Title, color = NodkinColors.Sleep)
+                }
+                Quiet(stringResource(R.string.cues_first))
+            }
+            is Outlook.NightWaking -> {
+                Quiet(stringResource(R.string.no_estimate_at_night))
+                OutlineButton(stringResource(R.string.up_for_day), { onUpForDay(outlook.after) }, Modifier.fillMaxWidth())
+            }
+            Outlook.TooYoung -> Quiet(stringResource(R.string.too_early))
+            Outlook.NeedsManualWindow -> {
+                Quiet(stringResource(R.string.needs_window))
+                OutlineButton(stringResource(R.string.set_window), onSetWindow, Modifier.fillMaxWidth())
+            }
+            Outlook.Asleep, Outlook.NothingLogged -> Unit
+        }
+    }
+}
+
+@Composable
+private fun Quiet(text: String) = Text(text, style = NodkinText.Small, color = NodkinColors.Quiet)
+
+@Composable
+private fun Reason(basis: Basis) {
+    val why = when {
+        basis.manual -> stringResource(R.string.based_on_manual)
+        basis.periods == 0 -> stringResource(R.string.based_on_age)
+        else -> pluralStringResource(R.plurals.based_on_naps, basis.periods, basis.periods)
+    }
+    val short = if (basis.afterShortNap) stringResource(R.string.after_short_nap) else null
+    Quiet(listOfNotNull(why, short, stringResource(R.string.cues_first)).joinToString(" "))
+}
+
+/** Time awake so far, filling toward the likely nap. */
+@Composable
+private fun WindowBar(nap: Outlook.Nap, now: Instant) {
+    val words = LocalTimeText.current
+    val spoken = stringResource(
+        R.string.bar_spoken,
+        words.spokenLength(clockLength(nap.woke, now)),
+        words.range(nap.from, nap.to),
+    )
+    // The likely time ends four fifths of the way along, leaving room to run over.
+    val whole = Duration.between(nap.woke, nap.to).toMillis() / 0.8f
+    fun part(until: Instant) = (Duration.between(nap.woke, until).toMillis() / whole).coerceIn(0f, 1f)
+    val shape = RoundedCornerShape(12.dp)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(shape)
+            .background(NodkinColors.Panel)
+            .semantics {
+                contentDescription = spoken
+                role = Role.Image
+            },
+    ) {
+        val width = maxWidth
+        Box(Modifier.offset(x = width * part(nap.from)).width(width * (part(nap.to) - part(nap.from))).fillMaxHeight().background(NodkinColors.Night))
+        Box(Modifier.width(width * part(now)).fillMaxHeight().background(NodkinColors.Awake))
+        for (edge in listOf(nap.from, nap.to)) {
+            Box(Modifier.offset(x = width * part(edge) - 1.dp).width(2.dp).fillMaxHeight().background(NodkinColors.Sleep))
+        }
+    }
+}

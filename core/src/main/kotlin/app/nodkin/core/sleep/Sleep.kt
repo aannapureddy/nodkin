@@ -51,6 +51,10 @@ data class Sleep(
     val notes: String = "",
     val createdAt: Instant = start,
     val updatedAt: Instant = createdAt,
+    /** The parent said this waking began the day, even though it was before the usual morning. */
+    val upForDay: Boolean = false,
+    /** The import this came from, so that import can be undone. */
+    val importId: String? = null,
 ) {
     val isRunning: Boolean get() = end == null
 

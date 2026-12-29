@@ -1,0 +1,155 @@
+package app.nodkin.data
+
+import android.app.Application
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import app.nodkin.core.huckleberry.HuckleberryFile
+import app.nodkin.core.huckleberry.ImportChoices
+import app.nodkin.core.predict.Outlook
+import app.nodkin.core.sleep.Sleep
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class PredictionAndImportTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val zone = ZoneId.of("America/Los_Angeles")
+    private lateinit var now: Instant
+    private lateinit var db: NodkinDatabase
+    private lateinit var settings: SettingsStore
+    private lateinit var predictions: PredictionRepository
+    private lateinit var sleeps: SleepRepository
+    private lateinit var imports: ImportRepository
+
+    private val clock = object : Clock() {
+        override fun instant() = now
+        override fun getZone() = ZoneOffset.UTC
+        override fun withZone(zone: ZoneId?) = this
+    }
+
+    private fun at(time: String): Instant = LocalDateTime.parse("2030-05-01T$time").atZone(zone).toInstant()
+
+    @Before
+    fun open() {
+        now = at("10:00")
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), NodkinDatabase::class.java).build()
+        settings = SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "test.preferences_pb") })
+        predictions = PredictionRepository(db, settings, clock)
+        sleeps = SleepRepository(db, clock, { zone }) { predictions.update() }
+        imports = ImportRepository(db, clock) { predictions.update() }
+    }
+
+    @After
+    fun close() = db.close()
+
+    private suspend fun setUp() {
+        db.baby().put(Baby("Test", LocalDate.of(2030, 2, 15)).toEntity(now))
+        sleeps.save(Sleep("first", at("09:00"), zone, at("10:00"), zone))
+    }
+
+    @Test
+    fun `an estimate is recorded and then compared with the next sleep`() = runTest {
+        setUp()
+        val made = db.predictions().all().single()
+        assertEquals("first", made.sleepId)
+        assertEquals(at("11:15").toEpochMilli(), made.predictedMs)
+        assertEquals(made.predictedMs, made.ageOnlyMs)
+        assertNull(made.actualMs)
+
+        now = at("11:20")
+        val saved = sleeps.start() as SaveResult.Saved
+        assertEquals(made.copy(actualMs = now.toEpochMilli()), db.predictions().all().single())
+
+        // Correcting the start corrects the record.
+        sleeps.save(saved.sleep.copy(start = at("11:10")))
+        assertEquals(at("11:10").toEpochMilli(), db.predictions().all().single().actualMs)
+
+        sleeps.delete(saved.sleep.id)
+        assertNull(db.predictions().all().single().actualMs)
+        sleeps.delete("first")
+        assertTrue(db.predictions().all().isEmpty())
+    }
+
+    @Test
+    fun `editing the wake time replaces the estimate`() = runTest {
+        setUp()
+        now = at("10:30")
+        sleeps.save(Sleep("first", at("09:00"), zone, at("10:20"), zone))
+        assertEquals(at("11:35").toEpochMilli(), db.predictions().all().single().predictedMs)
+    }
+
+    @Test
+    fun `a manual window changes the estimate and can be cleared`() = runTest {
+        setUp()
+        settings.setManualWindow(100)
+        assertEquals(at("11:40"), (predictions.update()?.outlook as Outlook.Nap).at)
+        settings.setManualWindow(null)
+        assertEquals(at("11:15"), (predictions.current.first()?.outlook as Outlook.Nap).at)
+    }
+
+    private fun file(vararg rows: String) =
+        checkNotNull(HuckleberryFile.read("Type,Start,End,Duration\n" + rows.joinToString("\n") { "Sleep,2030-05-01 $it" }))
+
+    @Test
+    fun `an import saves once and can be undone`() = runTest {
+        setUp()
+        val file = file("05:00,2030-05-01 06:00,01:00", "07:00,2030-05-01 08:00,01:00")
+        assertTrue(imports.save(imports.preview(file, zone, ImportChoices())))
+        assertEquals(3, db.sleeps().all().size)
+
+        val again = imports.preview(file, zone, ImportChoices())
+        assertEquals(2 to 0, again.duplicates to again.sleeps.size)
+        assertFalse(imports.save(again))
+
+        val import = checkNotNull(imports.latest.first())
+        assertEquals(2, import.count)
+        imports.undo(import.id)
+        assertEquals(listOf("first"), db.sleeps().all().map { it.id })
+        assertNull(imports.latest.first())
+    }
+
+    @Test
+    fun `undo puts back a sleep the import replaced`() = runTest {
+        setUp()
+        val before = db.sleeps().all()
+        val file = file("08:55,2030-05-01 09:50,00:55")
+        val clash = imports.preview(file, zone, ImportChoices()).clashes.single()
+        assertTrue(imports.save(imports.preview(file, zone, ImportChoices(useFile = setOf(clash.key)))))
+        assertEquals(at("08:55").toEpochMilli(), db.sleeps().all().single().startMs)
+        imports.undo(checkNotNull(imports.latest.first()).id)
+        assertEquals(before, db.sleeps().all())
+    }
+
+    @Test
+    fun `nothing is saved when sleeps changed after the preview`() = runTest {
+        setUp()
+        val preview = imports.preview(file("05:00,2030-05-01 06:00,01:00", "07:00,2030-05-01 08:00,01:00"), zone, ImportChoices())
+        sleeps.save(Sleep("late", at("07:30"), zone, at("07:45"), zone))
+        val before = db.sleeps().all()
+        assertFalse(imports.save(preview))
+        assertEquals(before, db.sleeps().all())
+    }
+}

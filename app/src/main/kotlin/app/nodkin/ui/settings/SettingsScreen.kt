@@ -13,6 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.nodkin.R
 import app.nodkin.core.sleep.Age
 import app.nodkin.data.ClockFormat
+import app.nodkin.data.ImportEntity
 import app.nodkin.ui.Choices
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.MainState
@@ -33,14 +38,26 @@ import app.nodkin.ui.ScreenTitle
 import app.nodkin.ui.backup.DataSection
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
+import java.time.Duration
 
 private const val SAFE_SLEEP_GUIDE =
     "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/a-Parents-Guide-to-Safe-Sleep.aspx"
 
 @Composable
-fun SettingsScreen(state: MainState, version: String, onEditBaby: () -> Unit, onClockFormat: (ClockFormat) -> Unit, tell: (String) -> Unit) {
+fun SettingsScreen(
+    state: MainState,
+    version: String,
+    lastImport: ImportEntity?,
+    onEditBaby: () -> Unit,
+    onClockFormat: (ClockFormat) -> Unit,
+    onManualWindow: (Int?) -> Unit,
+    onImport: () -> Unit,
+    onUndoImport: (String) -> Unit,
+    tell: (String) -> Unit,
+) {
     val browser = LocalUriHandler.current
     val words = LocalTimeText.current
+    var choosingWindow by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -56,6 +73,12 @@ fun SettingsScreen(state: MainState, version: String, onEditBaby: () -> Unit, on
             }
             HorizontalDivider(color = NodkinColors.Line)
         }
+        Column {
+            SectionTitle(stringResource(R.string.prediction))
+            val window = state.manualWindow?.let { words.length(Duration.ofMinutes(it.toLong())) }
+            SettingRow(stringResource(R.string.wake_window), window ?: stringResource(R.string.automatic)) { choosingWindow = true }
+            HorizontalDivider(color = NodkinColors.Line)
+        }
         Choices(
             label = stringResource(R.string.clock),
             options = listOf(
@@ -66,8 +89,18 @@ fun SettingsScreen(state: MainState, version: String, onEditBaby: () -> Unit, on
             chosen = state.clockFormat,
             onChoose = { format -> format?.let(onClockFormat) },
         )
-        DataSection(state.today.date, tell)
+        DataSection(state.today.date, lastImport, onImport, onUndoImport, tell)
         Text(stringResource(R.string.version, version), style = NodkinText.Small, color = NodkinColors.Quiet)
+    }
+    if (choosingWindow) {
+        WindowDialog(
+            current = state.manualWindow,
+            onSave = {
+                choosingWindow = false
+                onManualWindow(it)
+            },
+            onDismiss = { choosingWindow = false },
+        )
     }
 }
 

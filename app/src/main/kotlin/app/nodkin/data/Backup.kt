@@ -13,6 +13,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -27,6 +28,9 @@ data class BackupFile(
     val baby: BackupBaby? = null,
     val clockFormat: String? = null,
     val sleeps: List<BackupSleep>,
+    val manualWindow: Int? = null,
+    val imports: List<BackupImport> = emptyList(),
+    val predictions: List<BackupPrediction> = emptyList(),
 ) {
     companion object {
         const val APP = "nodkin"
@@ -57,6 +61,26 @@ data class BackupSleep(
     val notes: String = "",
     val created: String,
     val updated: String,
+    val upForDay: Boolean = false,
+    val importId: String? = null,
+)
+
+@Serializable
+data class BackupImport(val id: String, val at: String, val count: Int, val replaced: List<BackupSleep> = emptyList())
+
+@Serializable
+data class BackupPrediction(
+    val sleepId: String,
+    val woke: String,
+    val made: String,
+    val predicted: String,
+    val ageOnly: String? = null,
+    val actual: String? = null,
+    val periods: Int = 0,
+    val medianMinutes: Double? = null,
+    val afterShortNap: Boolean = false,
+    val manual: Boolean = false,
+    val alerted: String? = null,
 )
 
 /** A backup that has been fully checked and is safe to restore. */
@@ -64,7 +88,10 @@ data class CheckedBackup(
     val exportedAt: Instant,
     val baby: Baby?,
     val clockFormat: ClockFormat?,
+    val manualWindow: Int?,
     val sleeps: List<SleepEntity>,
+    val imports: List<ImportEntity>,
+    val predictions: List<PredictionEntity>,
 )
 
 sealed interface BackupCheck {
@@ -89,18 +116,26 @@ class BackupRepository(
     }
 
     suspend fun export(): String {
-        val (baby, sleeps) = db.withTransaction { db.baby().get() to db.sleeps().all() }
-        val file = BackupFile(
+        val manualWindow = settings.manualWindow.first()
+        val clockFormat = settings.clockFormat.first()
+        return db.withTransaction { json.encodeToString(BackupFile.serializer(), snapshot(clockFormat, manualWindow)) }
+    }
+
+    private suspend fun snapshot(clockFormat: ClockFormat, manualWindow: Int?): BackupFile {
+        val baby = db.baby().get()
+        return BackupFile(
             app = BackupFile.APP,
             format = BackupFile.FORMAT,
             exportedAt = clock.instant().toString(),
             baby = baby?.let {
                 BackupBaby(it.name, it.birthDate, it.dueDate, it.bornBefore37Weeks, it.usualWake, it.usualBedtime)
             },
-            clockFormat = settings.clockFormat.first().name,
-            sleeps = sleeps.map { it.toBackup() },
+            clockFormat = clockFormat.name,
+            sleeps = db.sleeps().all().map { it.toBackup() },
+            manualWindow = manualWindow,
+            imports = db.imports().all().map { it.toBackup() },
+            predictions = db.predictions().all().map { it.toBackup() },
         )
-        return json.encodeToString(BackupFile.serializer(), file)
     }
 
     /** Reads a backup without changing anything. */
@@ -124,7 +159,10 @@ class BackupRepository(
                         BabyEntity(1, it.name, it.birthDate, it.dueDate, it.bornBefore37Weeks, it.usualWake, it.usualBedtime, 0).toModel()
                     },
                     clockFormat = ClockFormat.entries.firstOrNull { it.name == file.clockFormat },
+                    manualWindow = file.manualWindow?.also { require(it in ManualWindowMinutes) },
                     sleeps = sleeps,
+                    imports = file.imports.map { it.toEntity() },
+                    predictions = file.predictions.map { it.toEntity() }.distinctBy { it.sleepId },
                 ),
             )
         } catch (_: DateTimeException) {
@@ -157,8 +195,7 @@ class BackupRepository(
 
     suspend fun deleteEverything() {
         db.withTransaction {
-            db.sleeps().deleteAll()
-            db.baby().delete()
+            clearTables()
         }
         undoFile.delete()
         settings.clear()
@@ -167,13 +204,22 @@ class BackupRepository(
 
     private suspend fun replaceAll(backup: CheckedBackup) {
         db.withTransaction {
-            db.sleeps().deleteAll()
-            db.baby().delete()
+            clearTables()
             backup.baby?.let { db.baby().put(it.toEntity(clock.instant())) }
             db.sleeps().putAll(backup.sleeps)
+            db.imports().putAll(backup.imports)
+            db.predictions().putAll(backup.predictions)
         }
+        settings.setManualWindow(backup.manualWindow)
         backup.clockFormat?.let { settings.setClockFormat(it) }
         onChanged()
+    }
+
+    private suspend fun clearTables() {
+        db.sleeps().deleteAll()
+        db.baby().delete()
+        db.imports().deleteAll()
+        db.predictions().deleteAll()
     }
 
     private fun consistent(rows: List<SleepEntity>): Boolean {
@@ -185,31 +231,82 @@ class BackupRepository(
     }
 }
 
-private fun SleepEntity.toBackup() = BackupSleep(
+private fun text(ms: Long): String = Instant.ofEpochMilli(ms).toString()
+
+private fun ms(text: String): Long = Instant.parse(text).toEpochMilli()
+
+internal fun SleepEntity.toBackup() = BackupSleep(
     id = id,
-    start = Instant.ofEpochMilli(startMs).toString(),
+    start = text(startMs),
     startZone = startZone,
-    end = endMs?.let { Instant.ofEpochMilli(it).toString() },
+    end = endMs?.let { text(it) },
     endZone = endZone,
     type = type.name,
     place = place?.name,
     mood = mood?.name,
     notes = notes,
-    created = Instant.ofEpochMilli(createdMs).toString(),
-    updated = Instant.ofEpochMilli(updatedMs).toString(),
+    created = text(createdMs),
+    updated = text(updatedMs),
+    upForDay = upForDay,
+    importId = importId,
 )
 
 /** Throws if any value makes no sense, which [BackupRepository.check] reports as damage. */
-private fun BackupSleep.toEntity() = SleepEntity(
+internal fun BackupSleep.toEntity() = SleepEntity(
     id = id.also { require(it.isNotBlank()) },
-    startMs = Instant.parse(start).toEpochMilli(),
+    startMs = ms(start),
     startZone = ZoneId.of(startZone).id,
-    endMs = end?.let { Instant.parse(it).toEpochMilli() },
+    endMs = end?.let { ms(it) },
     endZone = endZone?.let { ZoneId.of(it).id },
     type = SleepType.valueOf(type),
     place = place?.let(Place::valueOf),
     mood = mood?.let(Mood::valueOf),
     notes = notes,
-    createdMs = Instant.parse(created).toEpochMilli(),
-    updatedMs = Instant.parse(updated).toEpochMilli(),
+    createdMs = ms(created),
+    updatedMs = ms(updated),
+    upForDay = upForDay,
+    importId = importId,
+)
+
+/** Writes and reads the sleeps an import replaced. */
+internal object ReplacedSleeps {
+    private val list = ListSerializer(BackupSleep.serializer())
+
+    fun write(sleeps: List<SleepEntity>): String = Json.encodeToString(list, sleeps.map { it.toBackup() })
+
+    fun read(text: String): List<SleepEntity> = Json.decodeFromString(list, text).map { it.toEntity() }
+}
+
+private fun ImportEntity.toBackup() =
+    BackupImport(id, text(atMs), count, ReplacedSleeps.read(replaced).map { it.toBackup() })
+
+private fun BackupImport.toEntity() =
+    ImportEntity(id, ms(at), count, ReplacedSleeps.write(replaced.map { it.toEntity() }))
+
+private fun PredictionEntity.toBackup() = BackupPrediction(
+    sleepId = sleepId,
+    woke = text(wokeMs),
+    made = text(madeMs),
+    predicted = text(predictedMs),
+    ageOnly = ageOnlyMs?.let(::text),
+    actual = actualMs?.let(::text),
+    periods = periods,
+    medianMinutes = medianMinutes,
+    afterShortNap = afterShortNap,
+    manual = manual,
+    alerted = alertedMs?.let(::text),
+)
+
+private fun BackupPrediction.toEntity() = PredictionEntity(
+    sleepId = sleepId,
+    wokeMs = ms(woke),
+    madeMs = ms(made),
+    predictedMs = ms(predicted),
+    ageOnlyMs = ageOnly?.let(::ms),
+    actualMs = actual?.let(::ms),
+    periods = periods,
+    medianMinutes = medianMinutes,
+    afterShortNap = afterShortNap,
+    manual = manual,
+    alertedMs = alerted?.let(::ms),
 )

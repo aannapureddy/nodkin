@@ -1,6 +1,7 @@
 package app.nodkin.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -34,6 +35,16 @@ interface SleepDao {
     @Query("SELECT * FROM sleep ORDER BY startMs")
     suspend fun all(): List<SleepEntity>
 
+    /** More than two weeks of sleeps, which is all the prediction looks at. */
+    @Query("SELECT * FROM sleep ORDER BY startMs DESC LIMIT 400")
+    fun watchRecent(): Flow<List<SleepEntity>>
+
+    @Query("SELECT * FROM sleep ORDER BY startMs DESC LIMIT 400")
+    suspend fun recent(): List<SleepEntity>
+
+    @Query("DELETE FROM sleep WHERE importId = :importId")
+    suspend fun deleteImported(importId: String)
+
     @Insert
     suspend fun putAll(sleeps: List<SleepEntity>)
 
@@ -62,10 +73,62 @@ interface BabyDao {
     suspend fun put(baby: BabyEntity)
 }
 
-@Database(entities = [SleepEntity::class, BabyEntity::class], version = 1)
+@Dao
+interface ImportDao {
+    @Query("SELECT * FROM import ORDER BY atMs DESC LIMIT 1")
+    fun watchLatest(): Flow<ImportEntity?>
+
+    @Query("SELECT * FROM import WHERE id = :id")
+    suspend fun byId(id: String): ImportEntity?
+
+    @Query("SELECT * FROM import ORDER BY atMs")
+    suspend fun all(): List<ImportEntity>
+
+    @Insert
+    suspend fun putAll(imports: List<ImportEntity>)
+
+    @Query("DELETE FROM import WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM import")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface PredictionDao {
+    @Query("SELECT * FROM prediction WHERE sleepId = :sleepId")
+    suspend fun bySleep(sleepId: String): PredictionEntity?
+
+    @Query("SELECT * FROM prediction ORDER BY wokeMs")
+    suspend fun all(): List<PredictionEntity>
+
+    @Upsert
+    suspend fun put(prediction: PredictionEntity)
+
+    @Insert
+    suspend fun putAll(predictions: List<PredictionEntity>)
+
+    /** Fills in when the next sleep really started. Runs after every change, so edits count too. */
+    @Query("UPDATE prediction SET actualMs = (SELECT MIN(startMs) FROM sleep WHERE startMs >= prediction.wokeMs)")
+    suspend fun fillActualStarts()
+
+    @Query("DELETE FROM prediction WHERE sleepId NOT IN (SELECT id FROM sleep)")
+    suspend fun deleteOrphans()
+
+    @Query("DELETE FROM prediction")
+    suspend fun deleteAll()
+}
+
+@Database(
+    entities = [SleepEntity::class, BabyEntity::class, ImportEntity::class, PredictionEntity::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class NodkinDatabase : RoomDatabase() {
     abstract fun sleeps(): SleepDao
     abstract fun baby(): BabyDao
+    abstract fun imports(): ImportDao
+    abstract fun predictions(): PredictionDao
 
     companion object {
         // No destructive fallback: a missing migration must crash in testing, never erase naps.

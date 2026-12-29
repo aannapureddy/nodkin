@@ -43,9 +43,13 @@ class BackupTest {
     private val baby = Baby("Test \"T\"", LocalDate.of(2030, 1, 15), LocalDate.of(2030, 2, 20), true, LocalTime.of(7, 0), null)
     private val rows = listOf(
         SleepEntity("a", 1_000, "America/Los_Angeles", 900_123, "America/New_York", SleepType.NIGHT, Place.CAR, Mood.HAPPY, "One,\n\"two\" 😴", 5, 6),
-        SleepEntity("b", 900_123, "Asia/Kolkata", 1_800_000, "Asia/Kolkata", SleepType.NAP, null, null, "", 7, 8),
+        SleepEntity("b", 900_123, "Asia/Kolkata", 1_800_000, "Asia/Kolkata", SleepType.NAP, null, null, "", 7, 8, upForDay = true, importId = "i"),
         SleepEntity("c", 2_000_000, "America/Los_Angeles", null, null, SleepType.NAP, null, null, "", 9, 10),
     )
+
+    private val replaced = SleepEntity("old", 1, "UTC", 2, "UTC", SleepType.NAP, null, null, "was here", 3, 4)
+    private val import = ImportEntity("i", 50, 1, ReplacedSleeps.write(listOf(replaced)))
+    private val prediction = PredictionEntity("a", 900_123, 900_200, 5_000_000, 4_900_000, 2_000_000, 5, 81.5, true, false, 6_000)
 
     @Before
     fun open() {
@@ -60,6 +64,9 @@ class BackupTest {
     private suspend fun fill() {
         db.baby().put(baby.toEntity(now))
         db.sleeps().putAll(rows)
+        db.imports().putAll(listOf(import))
+        db.predictions().putAll(listOf(prediction))
+        settings.setManualWindow(95)
         settings.setClockFormat(ClockFormat.HOURS_24)
     }
 
@@ -78,6 +85,9 @@ class BackupTest {
         assertEquals(rows, db.sleeps().all())
         assertEquals(baby, db.baby().get()?.toModel())
         assertEquals(ClockFormat.HOURS_24, settings.clockFormat.first())
+        assertEquals(95, settings.manualWindow.first())
+        assertEquals(listOf(import), db.imports().all())
+        assertEquals(listOf(prediction), db.predictions().all())
         assertEquals(2, changes)
     }
 
@@ -130,6 +140,14 @@ class BackupTest {
         broken("\"id\": \"b\"", "\"id\": \"a\"")
         // Overlapping sleeps: b now ends after c starts.
         broken("1970-01-01T00:30:00Z", "1970-01-01T09:00:00Z")
+    }
+
+    @Test
+    fun `backups from before imports and predictions still open`() {
+        val old = """{"app":"nodkin","format":1,"exportedAt":"2030-01-01T00:00:00Z","sleeps":[{"id":"a","start":"2030-01-01T00:00:00Z",
+            "startZone":"UTC","type":"NAP","created":"2030-01-01T00:00:00Z","updated":"2030-01-01T00:00:00Z"}]}"""
+        val sleep = good(old).sleeps.single()
+        assertEquals(false to null, sleep.upForDay to sleep.importId)
     }
 
     @Test

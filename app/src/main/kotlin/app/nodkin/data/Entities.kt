@@ -1,8 +1,10 @@
 package app.nodkin.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.nodkin.core.predict.BabyFacts
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.Sleep
@@ -26,6 +28,40 @@ data class SleepEntity(
     val notes: String,
     val createdMs: Long,
     val updatedMs: Long,
+    @ColumnInfo(defaultValue = "0") val upForDay: Boolean = false,
+    @ColumnInfo(index = true) val importId: String? = null,
+)
+
+/** One finished import, kept so it can be undone. */
+@Entity(tableName = "import")
+data class ImportEntity(
+    @PrimaryKey val id: String,
+    val atMs: Long,
+    val count: Int,
+    /** Sleeps the parent chose to replace, as JSON, to put back on undo. */
+    val replaced: String,
+)
+
+/**
+ * The last estimate made after each waking, for Reports. Written while the baby is awake, so it
+ * stays as the parent saw it once the next sleep starts.
+ */
+@Entity(tableName = "prediction")
+data class PredictionEntity(
+    /** The sleep the baby woke from. */
+    @PrimaryKey val sleepId: String,
+    val wokeMs: Long,
+    val madeMs: Long,
+    val predictedMs: Long,
+    /** Null when there is no typical window for the age. */
+    val ageOnlyMs: Long?,
+    val actualMs: Long?,
+    val periods: Int,
+    val medianMinutes: Double?,
+    val afterShortNap: Boolean,
+    val manual: Boolean,
+    /** When the parent was alerted about this waking, if they were. */
+    val alertedMs: Long?,
 )
 
 /** There is one baby, so there is one row. */
@@ -62,6 +98,8 @@ fun SleepEntity.toModel() = Sleep(
     notes = notes,
     createdAt = Instant.ofEpochMilli(createdMs),
     updatedAt = Instant.ofEpochMilli(updatedMs),
+    upForDay = upForDay,
+    importId = importId,
 )
 
 fun Sleep.toEntity() = SleepEntity(
@@ -76,7 +114,11 @@ fun Sleep.toEntity() = SleepEntity(
     notes = notes,
     createdMs = createdAt.toEpochMilli(),
     updatedMs = updatedAt.toEpochMilli(),
+    upForDay = upForDay,
+    importId = importId,
 )
+
+fun Baby.facts() = BabyFacts(birthDate, dueDate, bornBefore37Weeks, usualBedtime)
 
 fun BabyEntity.toModel() = Baby(
     name = name,
