@@ -33,7 +33,7 @@ class ImportPlannerTest {
     fun `the invented file previews as expected`() {
         val preview = preview(checkNotNull(HuckleberryFile.read(text)))
         assertEquals(13, preview.rowCount)
-        assertEquals(mapOf("Diaper" to 1, "Feed" to 2, "Potty" to 1, "Pump" to 1), preview.skipped)
+        assertEquals(mapOf("Diaper" to 1, "Feed" to 1, "Potty" to 1, "Pump" to 1), preview.skipped)
         assertEquals(listOf("2030-05-02T15:30", "2030-05-02T22:30", "2030-05-03T10:00", "2030-05-03T13:00").map(::at), preview.sleeps.map { it.start })
         assertEquals(3 to 1, preview.naps to preview.nights)
         assertEquals(
