@@ -183,7 +183,7 @@ fun DataSection(
             stringResource(R.string.back_up),
             lastBackup?.let { stringResource(R.string.back_up_last, moment(it)) } ?: stringResource(R.string.back_up_never),
         ) { saver.launch("nodkin-backup-$today.json") }
-        SettingRow(stringResource(R.string.export_csv), stringResource(R.string.export_csv_detail)) { exporter.launch("nodkin-sleeps-$today.csv") }
+        SettingRow(stringResource(R.string.export_csv), stringResource(R.string.export_csv_detail)) { exporter.launch("nodkin-records-$today.csv") }
         SettingRow(stringResource(R.string.restore), stringResource(R.string.restore_detail)) { restore() }
         if (model.canUndo) {
             SettingRow(stringResource(R.string.undo_restore), stringResource(R.string.undo_restore_detail)) { undoing = true }
