@@ -1,24 +1,37 @@
 package app.nodkin.data
 
-import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.settings by preferencesDataStore("settings")
-
 enum class ClockFormat { PHONE, HOURS_12, HOURS_24 }
 
-class SettingsStore(private val context: Context) {
-    private val clockKey = stringPreferencesKey("clock_format")
-
-    val clockFormat: Flow<ClockFormat> = context.settings.data.map { prefs ->
-        ClockFormat.entries.firstOrNull { it.name == prefs[clockKey] } ?: ClockFormat.PHONE
+class SettingsStore(private val store: DataStore<Preferences>) {
+    val clockFormat: Flow<ClockFormat> = store.data.map { prefs ->
+        ClockFormat.entries.firstOrNull { it.name == prefs[CLOCK] } ?: ClockFormat.PHONE
     }
 
+    val lastBackup: Flow<Instant?> = store.data.map { prefs -> prefs[LAST_BACKUP]?.let(Instant::ofEpochMilli) }
+
     suspend fun setClockFormat(format: ClockFormat) {
-        context.settings.edit { it[clockKey] = format.name }
+        store.edit { it[CLOCK] = format.name }
+    }
+
+    suspend fun setLastBackup(at: Instant) {
+        store.edit { it[LAST_BACKUP] = at.toEpochMilli() }
+    }
+
+    suspend fun clear() {
+        store.edit { it.clear() }
+    }
+
+    private companion object {
+        val CLOCK = stringPreferencesKey("clock_format")
+        val LAST_BACKUP = longPreferencesKey("last_backup")
     }
 }
