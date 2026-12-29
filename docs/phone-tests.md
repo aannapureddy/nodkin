@@ -1,0 +1,15 @@
+# Alert tests on your phone
+
+The alerts pass on an Android 17 emulator. A real phone adds things an emulator can't show, such as its own battery saving and Do Not Disturb. These take a day of normal use. Until they pass, keep Huckleberry's alerts on too.
+
+1. **Test alert.** In Settings, tap **Send a test alert**, then lock the phone. Can you hear it, or feel it, the way you want to? If not, change the sound in Android's settings under **Apps > Nodkin > Notifications > Nap alerts**.
+2. **A real alert.** After a nap ends, note the alert time on Home. Leave the phone locked, still and unplugged. The alert should arrive within a minute of that time.
+3. **Restart, then unlock.** With an alert due, restart the phone and unlock it. The alert should still arrive.
+4. **Restart, stay locked.** The same, but leave it locked. The alert should still arrive. It has no Start nap button until you unlock.
+5. **Swipe the app away.** With an alert due, clear Nodkin from recent apps. The alert should still arrive.
+6. **Edit twice.** Change the last nap's wake time twice. Home should show one new alert time, and one alert should arrive.
+7. **Update.** Install a newer version. Every nap should still be there, and a due alert should still arrive.
+
+**Do Not Disturb** can silence alerts. If you want them through, allow Nodkin under **Settings > Modes > Do Not Disturb > Apps**.
+
+**Force stop** in Android's settings cancels alerts until you open Nodkin again. No app can avoid that. Swiping the app away is fine.

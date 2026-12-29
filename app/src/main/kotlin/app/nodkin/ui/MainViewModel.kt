@@ -3,6 +3,7 @@ package app.nodkin.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.data.Baby
 import app.nodkin.data.ClockFormat
@@ -36,6 +37,7 @@ data class MainState(
     val today: Today,
     val prediction: Prediction?,
     val manualWindow: Int?,
+    val alerts: AlertSettings,
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -62,11 +64,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         nodkin.sleeps.lastEnded,
         today,
     ) { baby, clock, running, lastEnded, today ->
-        MainState(baby?.toModel(), clock, running, lastEnded, today, prediction = null, manualWindow = null)
+        MainState(baby?.toModel(), clock, running, lastEnded, today, prediction = null, manualWindow = null, alerts = AlertSettings())
     }.combine(nodkin.predictions.current) { state, prediction ->
         state.copy(prediction = prediction)
     }.combine(nodkin.settings.manualWindow) { state, window ->
         state.copy(manualWindow = window)
+    }.combine(nodkin.settings.alerts) { state, alerts ->
+        state.copy(alerts = alerts)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun saveBaby(baby: Baby) {
@@ -83,8 +87,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setAlerts(alerts: AlertSettings) {
+        viewModelScope.launch {
+            nodkin.settings.setAlerts(alerts)
+            nodkin.refresh()
+        }
+    }
+
     fun setClockFormat(format: ClockFormat) {
-        viewModelScope.launch { nodkin.settings.setClockFormat(format) }
+        viewModelScope.launch {
+            nodkin.settings.setClockFormat(format)
+            nodkin.refresh()
+        }
     }
 
     fun refreshOutside() {
