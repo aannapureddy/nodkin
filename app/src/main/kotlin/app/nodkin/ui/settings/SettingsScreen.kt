@@ -15,9 +15,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.nodkin.R
 import app.nodkin.core.sleep.Age
@@ -26,6 +30,7 @@ import app.nodkin.ui.Choices
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.MainState
 import app.nodkin.ui.ScreenTitle
+import app.nodkin.ui.backup.DataSection
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 
@@ -33,7 +38,7 @@ private const val SAFE_SLEEP_GUIDE =
     "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/a-Parents-Guide-to-Safe-Sleep.aspx"
 
 @Composable
-fun SettingsScreen(state: MainState, version: String, onEditBaby: () -> Unit, onClockFormat: (ClockFormat) -> Unit) {
+fun SettingsScreen(state: MainState, version: String, onEditBaby: () -> Unit, onClockFormat: (ClockFormat) -> Unit, tell: (String) -> Unit) {
     val browser = LocalUriHandler.current
     val words = LocalTimeText.current
     Column(
@@ -43,7 +48,7 @@ fun SettingsScreen(state: MainState, version: String, onEditBaby: () -> Unit, on
         ScreenTitle(stringResource(R.string.settings))
         Column {
             state.baby?.let {
-                SettingRow(it.name, words.age(Age.of(it.birthDate, state.today.date)), onEditBaby)
+                SettingRow(it.name, words.age(Age.of(it.birthDate, state.today.date)), onClick = onEditBaby)
             }
             // Can throw if the phone has no browser. Nothing useful to do then.
             SettingRow(stringResource(R.string.safe_sleep), stringResource(R.string.safe_sleep_source)) {
@@ -61,19 +66,30 @@ fun SettingsScreen(state: MainState, version: String, onEditBaby: () -> Unit, on
             chosen = state.clockFormat,
             onChoose = { format -> format?.let(onClockFormat) },
         )
+        DataSection(state.today.date, tell)
         Text(stringResource(R.string.version, version), style = NodkinText.Small, color = NodkinColors.Quiet)
     }
 }
 
 @Composable
-private fun SettingRow(title: String, detail: String, onClick: () -> Unit) {
+fun SectionTitle(text: String) {
+    Text(
+        text,
+        Modifier.padding(bottom = 8.dp).semantics { heading() },
+        style = NodkinText.Small.copy(fontWeight = FontWeight.Bold),
+        color = NodkinColors.Awake,
+    )
+}
+
+@Composable
+fun SettingRow(title: String, detail: String, color: Color = NodkinColors.Text, onClick: () -> Unit) {
     HorizontalDivider(color = NodkinColors.Line)
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column {
-            Text(title)
+            Text(title, color = color)
             Text(detail, style = NodkinText.Small, color = NodkinColors.Quiet)
         }
     }

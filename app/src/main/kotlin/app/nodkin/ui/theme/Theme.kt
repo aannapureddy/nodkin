@@ -24,6 +24,7 @@ object NodkinColors {
     val Awake = Color(0xFFF4BE7E)
     val OnAwake = Color(0xFF14110B)
     val Sleep = Color(0xFF8CC7B9)
+    val Night = Color(0xFF2F5A51)
     val OnSleep = Color(0xFF0B1412)
     val Danger = Color(0xFFFFA38F)
 }

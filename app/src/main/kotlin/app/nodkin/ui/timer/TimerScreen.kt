@@ -47,6 +47,7 @@ import app.nodkin.ui.theme.NodkinText
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 
 @Composable
 fun TimerScreen(
@@ -92,7 +93,7 @@ fun TimerScreen(
             }
             Spacer(Modifier.height(72.dp))
             Text(
-                stringResource(R.string.asleep_since, words.time(running.start, running.startZone)),
+                stringResource(R.string.asleep_since, words.time(running.start)),
                 color = NodkinColors.Sleep,
             )
             BigNumber(words.stopwatch(length), words.spokenLength(length), NodkinColors.Sleep, 112.sp)
@@ -142,10 +143,10 @@ fun TimerScreen(
     if (choosingTime) {
         PickTime(
             title = stringResource(R.string.fell_asleep),
-            initial = running.start.atZone(running.startZone).toLocalTime(),
+            initial = running.start.atZone(words.zone).toLocalTime(),
             onPick = {
                 choosingTime = false
-                moveStart(running.copy(start = latestBefore(now, it, running)))
+                moveStart(running.copy(start = latestBefore(now, it, words.zone)))
             },
             onDismiss = { choosingTime = false },
         )
@@ -166,10 +167,10 @@ fun TimerScreen(
 }
 
 /** The most recent moment the clock showed [time]. At 12:10 AM, "11:50 PM" means yesterday. */
-internal fun latestBefore(now: Instant, time: LocalTime, sleep: Sleep): Instant {
-    val today = now.atZone(sleep.startZone).toLocalDate()
-    val candidate = today.atTime(time).atZone(sleep.startZone).toInstant()
-    return if (candidate <= now) candidate else today.minusDays(1).atTime(time).atZone(sleep.startZone).toInstant()
+internal fun latestBefore(now: Instant, time: LocalTime, zone: ZoneId): Instant {
+    val today = now.atZone(zone).toLocalDate()
+    val candidate = today.atTime(time).atZone(zone).toInstant()
+    return if (candidate <= now) candidate else today.minusDays(1).atTime(time).atZone(zone).toInstant()
 }
 
 @Composable

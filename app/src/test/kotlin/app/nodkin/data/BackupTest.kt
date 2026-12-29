@@ -1,0 +1,140 @@
+package app.nodkin.data
+
+import android.app.Application
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import app.nodkin.core.sleep.Mood
+import app.nodkin.core.sleep.Place
+import app.nodkin.core.sleep.SleepType
+import java.io.File
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class BackupTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val now = Instant.parse("2030-05-01T17:00:00Z")
+    private lateinit var db: NodkinDatabase
+    private lateinit var settings: SettingsStore
+    private lateinit var backups: BackupRepository
+    private var changes = 0
+
+    private val baby = Baby("Test \"T\"", LocalDate.of(2030, 1, 15), LocalDate.of(2030, 2, 20), true, LocalTime.of(7, 0), null)
+    private val rows = listOf(
+        SleepEntity("a", 1_000, "America/Los_Angeles", 900_123, "America/New_York", SleepType.NIGHT, Place.CAR, Mood.HAPPY, "One,\n\"two\" 😴", 5, 6),
+        SleepEntity("b", 900_123, "Asia/Kolkata", 1_800_000, "Asia/Kolkata", SleepType.NAP, null, null, "", 7, 8),
+        SleepEntity("c", 2_000_000, "America/Los_Angeles", null, null, SleepType.NAP, null, null, "", 9, 10),
+    )
+
+    @Before
+    fun open() {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), NodkinDatabase::class.java).build()
+        settings = SettingsStore(PreferenceDataStoreFactory.create { File(folder.root, "test.preferences_pb") })
+        backups = BackupRepository(db, settings, Clock.fixed(now, ZoneOffset.UTC), File(folder.root, "undo.json"), { changes++ })
+    }
+
+    @After
+    fun close() = db.close()
+
+    private suspend fun fill() {
+        db.baby().put(baby.toEntity(now))
+        db.sleeps().putAll(rows)
+        settings.setClockFormat(ClockFormat.HOURS_24)
+    }
+
+    private fun good(text: String) = (backups.check(text) as BackupCheck.Good).backup
+
+    @Test
+    fun `backing up, deleting everything and restoring brings back every record`() = runTest {
+        fill()
+        val text = backups.export()
+        backups.deleteEverything()
+        assertTrue(db.sleeps().all().isEmpty())
+        assertNull(db.baby().get())
+        assertEquals(ClockFormat.PHONE, settings.clockFormat.first())
+
+        backups.restore(good(text))
+        assertEquals(rows, db.sleeps().all())
+        assertEquals(baby, db.baby().get()?.toModel())
+        assertEquals(ClockFormat.HOURS_24, settings.clockFormat.first())
+        assertEquals(2, changes)
+    }
+
+    @Test
+    fun `a restore can be undone`() = runTest {
+        fill()
+        val empty = """{"app":"nodkin","format":1,"exportedAt":"2030-01-01T00:00:00Z","sleeps":[]}"""
+        assertFalse(backups.canUndoRestore())
+        backups.restore(good(empty))
+        assertTrue(db.sleeps().all().isEmpty())
+        assertTrue(backups.undoRestore())
+        assertEquals(rows, db.sleeps().all())
+        assertEquals(baby, db.baby().get()?.toModel())
+        assertFalse(backups.canUndoRestore())
+    }
+
+    @Test
+    fun `restoring into an empty app leaves nothing to undo`() = runTest {
+        fill()
+        val text = backups.export()
+        backups.deleteEverything()
+        backups.restore(good(text))
+        assertFalse(backups.canUndoRestore())
+    }
+
+    @Test
+    fun `other files are refused`() {
+        listOf("", "hello", "[]", "{}", "Type,Start,End", """{"app":"other","format":1,"exportedAt":"x","sleeps":[]}""").forEach {
+            assertEquals(it, BackupCheck.NotABackup, backups.check(it))
+        }
+    }
+
+    @Test
+    fun `backups from a newer version are refused`() = runTest {
+        val text = backups.export().replace("\"format\": 1", "\"format\": 99")
+        assertEquals(BackupCheck.FromNewerVersion, backups.check(text))
+    }
+
+    @Test
+    fun `damaged backups are refused`() = runTest {
+        fill()
+        val text = backups.export()
+        fun broken(from: String, to: String) {
+            assertTrue(from in text)
+            assertEquals("$from to $to", BackupCheck.Damaged, backups.check(text.replace(from, to)))
+        }
+        broken("America/New_York", "Nowhere/Town")
+        broken("\"NIGHT\"", "\"SIESTA\"")
+        broken("1970-01-01T00:15:00.123Z", "not a time")
+        broken("\"id\": \"b\"", "\"id\": \"a\"")
+        // Overlapping sleeps: b now ends after c starts.
+        broken("1970-01-01T00:30:00Z", "1970-01-01T09:00:00Z")
+    }
+
+    @Test
+    fun `unknown extra fields are ignored`() = runTest {
+        val text = backups.export().replaceFirst("{", "{\"somethingNew\": 5,")
+        assertTrue(backups.check(text) is BackupCheck.Good)
+    }
+}

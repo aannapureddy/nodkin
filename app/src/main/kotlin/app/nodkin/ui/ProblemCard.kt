@@ -29,7 +29,7 @@ fun ProblemCard(problem: SleepProblem, tried: Sleep, onUse: (Sleep) -> Unit, onO
         SleepProblem.EndNotAfterStart -> stringResource(R.string.problem_end)
         SleepProblem.InTheFuture -> stringResource(R.string.problem_future)
         is SleepProblem.AnotherIsRunning ->
-            stringResource(R.string.problem_running, words.time(problem.running.start, problem.running.startZone))
+            stringResource(R.string.problem_running, words.time(problem.running.start))
         is SleepProblem.Overlaps -> stringResource(R.string.problem_overlap, words.span(problem.other))
     }
     Column(
@@ -46,9 +46,9 @@ fun ProblemCard(problem: SleepProblem, tried: Sleep, onUse: (Sleep) -> Unit, onO
             problem.suggestion?.let { fixed ->
                 val end = fixed.end
                 val label = if (fixed.start != tried.start) {
-                    stringResource(R.string.fix_start, words.time(fixed.start, fixed.startZone))
+                    stringResource(R.string.fix_start, words.time(fixed.start))
                 } else {
-                    stringResource(R.string.fix_end, words.time(end ?: fixed.start, fixed.endZone ?: fixed.startZone))
+                    stringResource(R.string.fix_end, words.time(end ?: fixed.start))
                 }
                 OutlineButton(label, onClick = { onUse(fixed) }, modifier = Modifier.fillMaxWidth())
             }

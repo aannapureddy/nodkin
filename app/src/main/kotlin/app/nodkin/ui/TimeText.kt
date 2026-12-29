@@ -20,29 +20,49 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Turns times and lengths into words, following the clock setting. */
-class TimeText(private val res: Resources, val is24Hour: Boolean, locale: Locale) {
+/**
+ * Turns times and lengths into words, following the clock setting. Every time is shown in [zone], the
+ * phone's current one, so after travelling all screens still agree with the clock on the phone.
+ */
+class TimeText(private val res: Resources, val is24Hour: Boolean, locale: Locale, val zone: ZoneId) {
     private val timeFormat = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a", locale)
     private val shortTimeFormat = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm", locale)
     private val dayFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEE MMM d"), locale)
     private val dateFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMM d yyyy"), locale)
 
+    private val hourFormat = DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h a", locale)
+    private val shortDateFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMM d"), locale)
+    private val fullDayFormat = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEE MMMM d"), locale)
+    private val dayLetterFormat = DateTimeFormatter.ofPattern("EEEEE", locale)
+
+    fun hour(time: LocalTime): String = hourFormat.format(time)
+
+    fun hour(at: Instant): String = hour(at.atZone(zone).toLocalTime())
+
+    fun shortTime(at: Instant): String = shortTimeFormat.format(at.atZone(zone))
+
+    fun shortDate(date: LocalDate): String = shortDateFormat.format(date)
+
+    fun fullDay(date: LocalDate): String = fullDayFormat.format(date)
+
+    fun dayLetter(date: LocalDate): String = dayLetterFormat.format(date)
+
     fun time(time: LocalTime): String = timeFormat.format(time)
 
-    fun time(at: Instant, zone: ZoneId): String = time(at.atZone(zone).toLocalTime())
+    fun time(at: Instant): String = time(at.atZone(zone).toLocalTime())
 
     /** "12:50 to 2:05 PM", or "11:30 AM to 12:10 PM" when the halves of the day differ. */
-    fun range(from: Instant, fromZone: ZoneId, to: Instant, toZone: ZoneId): String {
-        val start = from.atZone(fromZone).toLocalTime()
-        val end = to.atZone(toZone).toLocalTime()
+    fun range(from: Instant, to: Instant): String {
+        val start = from.atZone(zone).toLocalTime()
+        val end = to.atZone(zone).toLocalTime()
         val sameHalf = (start.hour < 12) == (end.hour < 12)
         val first = if (sameHalf) shortTimeFormat.format(start) else time(start)
         return res.getString(R.string.range, first, time(end))
     }
 
     fun span(sleep: Sleep): String {
-        val end = sleep.end ?: return res.getString(R.string.since_now, time(sleep.start, sleep.startZone))
-        return range(sleep.start, sleep.startZone, end, sleep.endZone ?: sleep.startZone)
+        val end = sleep.end ?: return res.getString(R.string.since_now, time(sleep.start))
+        return range(sleep.start, end)
     }
 
     fun day(date: LocalDate, today: LocalDate): String = when (date) {
@@ -96,7 +116,7 @@ class TimeText(private val res: Resources, val is24Hour: Boolean, locale: Locale
 val LocalTimeText = compositionLocalOf<TimeText> { error("No TimeText") }
 
 @Composable
-fun rememberTimeText(format: ClockFormat): TimeText {
+fun rememberTimeText(format: ClockFormat, zone: ZoneId): TimeText {
     val context = LocalContext.current
     val res = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]
@@ -105,5 +125,5 @@ fun rememberTimeText(format: ClockFormat): TimeText {
         ClockFormat.HOURS_12 -> false
         ClockFormat.HOURS_24 -> true
     }
-    return remember(res, is24Hour, locale) { TimeText(res, is24Hour, locale) }
+    return remember(res, is24Hour, locale, zone) { TimeText(res, is24Hour, locale, zone) }
 }

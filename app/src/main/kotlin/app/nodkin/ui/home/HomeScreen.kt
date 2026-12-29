@@ -82,7 +82,7 @@ fun HomeScreen(
             Spacer(Modifier.height(32.dp))
             if (running != null) Asleep(running, now, onOpenTimer) else Awake(state.lastEnded, now, state)
             Spacer(Modifier.height(28.dp))
-            TodayList(Day.parts(state.today.sleeps, state.today.date, state.today.zone, now), state, onOpenTimer, onOpenSleep)
+            TodayList(Day(state.today.date, state.today.zone).parts(state.today.sleeps, now), state, onOpenTimer, onOpenSleep)
             QuietButton(stringResource(R.string.add_past), onAddPast, Modifier.align(Alignment.CenterHorizontally))
         }
         val button = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp)
@@ -103,7 +103,7 @@ private fun Asleep(running: Sleep, now: Instant, onOpenTimer: () -> Unit) {
     val words = LocalTimeText.current
     val length = running.clockLength(now)
     Text(
-        stringResource(R.string.asleep_since, words.time(running.start, running.startZone)),
+        stringResource(R.string.asleep_since, words.time(running.start)),
         color = NodkinColors.Sleep,
     )
     BigNumber(words.length(length), words.spokenLength(length), NodkinColors.Sleep, 84.sp)
@@ -120,15 +120,14 @@ private fun Awake(last: Sleep?, now: Instant, state: MainState) {
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.no_sleeps_text), color = NodkinColors.Quiet)
     } else {
-        val zone = last.endZone ?: last.startZone
         val awake = clockLength(woke, now)
         if (awake < LongestBelievableAwakeTime) {
-            Text(stringResource(R.string.awake_since, words.time(woke, zone)), color = NodkinColors.Awake)
+            Text(stringResource(R.string.awake_since, words.time(woke)), color = NodkinColors.Awake)
             BigNumber(words.length(awake), words.spokenLength(awake), NodkinColors.Text, 84.sp)
         } else {
             Text(stringResource(R.string.last_sleep_ended), color = NodkinColors.Quiet)
-            Text(words.day(woke.atZone(zone).toLocalDate(), state.today.date), style = NodkinText.Title)
-            Text(words.time(woke, zone), style = NodkinText.Title)
+            Text(words.day(woke.atZone(words.zone).toLocalDate(), state.today.date), style = NodkinText.Title)
+            Text(words.time(woke), style = NodkinText.Title)
         }
     }
     Spacer(Modifier.height(12.dp))

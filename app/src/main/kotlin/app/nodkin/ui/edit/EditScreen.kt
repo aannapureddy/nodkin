@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.nodkin.R
+import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.Sleep
@@ -48,11 +49,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Edits the sleep with [sleepId], or adds one when it is null. */
+/** Edits the sleep with [sleepId], or adds one when it is null, starting from the [offered] times. */
 @Composable
-fun EditScreen(sleepId: String?, onDone: () -> Unit, onOpenSleep: (Sleep) -> Unit) {
+fun EditScreen(sleepId: String?, offered: Gap?, onDone: () -> Unit, onOpenSleep: (Sleep) -> Unit) {
     val model = viewModel<EditViewModel>()
-    LaunchedEffect(sleepId) { model.load(sleepId, onMissing = onDone) }
+    LaunchedEffect(sleepId) { model.load(sleepId, offered, onMissing = onDone) }
     val draft = model.draft ?: return
     val words = LocalTimeText.current
     val isNew = sleepId == null
@@ -79,9 +80,9 @@ fun EditScreen(sleepId: String?, onDone: () -> Unit, onOpenSleep: (Sleep) -> Uni
                     Text(words.length(draft.clockLength(end)), style = NodkinText.BodyBold, color = NodkinColors.Sleep)
                 }
             }
-            WhenRow(stringResource(R.string.fell_asleep), draft.start, draft.startZone, model::setStart)
+            WhenRow(stringResource(R.string.fell_asleep), draft.start, words.zone, model::setStart)
             if (end != null) {
-                WhenRow(stringResource(R.string.woke_up), end, draft.endZone ?: draft.startZone, model::setEnd)
+                WhenRow(stringResource(R.string.woke_up), end, words.zone, model::setEnd)
             }
             model.problem?.let { ProblemCard(it, draft, onUse = model::change, onOpen = onOpenSleep) }
             Choices(
