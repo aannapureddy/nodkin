@@ -17,6 +17,15 @@ import kotlinx.coroutines.flow.map
 /** A change to a feed, with what it was [before] so it can be undone. */
 data class FeedChange(val before: Feed, val after: Feed)
 
+sealed interface StartChange {
+    data object Done : StartChange
+
+    /** The new start is at or after the first switch, so the first side would be left with nothing. */
+    data object AfterSwitch : StartChange
+
+    data class Overlaps(val other: Feed) : StartChange
+}
+
 /**
  * The only way to change feeds. Each change is checked and saved in one transaction, then
  * [onChanged] updates the feed notification. Feeds and sleeps never change each other.
@@ -58,15 +67,27 @@ class FeedRepository(
 
     suspend fun stillFeeding(id: String) = change(id) { FeedTimer.stillFeeding(it, now()) }
 
-    /** Null if [start] is after the first switch. */
-    suspend fun changeStart(id: String, start: Instant) = change(id) { FeedTimer.changeStart(it, start) }
+    suspend fun changeStart(id: String, start: Instant): StartChange {
+        var result: StartChange = StartChange.Done
+        change(id) { feed ->
+            val moved = FeedTimer.changeStart(feed, start)
+            val other = moved?.let { candidate -> dao.all().map { it.toModel() }.firstOrNull { it.id != id && FeedRules.overlap(candidate, it) } }
+            result = when {
+                moved == null -> StartChange.AfterSwitch
+                other != null && start < feed.start -> StartChange.Overlaps(other)
+                else -> StartChange.Done
+            }
+            moved.takeIf { result == StartChange.Done }
+        }
+        return result
+    }
 
     suspend fun finish(id: String) = change(id) { FeedTimer.finish(it, now()) }
 
     suspend fun finishAfter(id: String, length: Duration) = change(id) { FeedTimer.finishAfter(it, length, now()) }
 
     /** Changes a running feed. Does nothing if it has already ended, so an old tap can't change a finished one. */
-    private suspend fun change(id: String, step: (Feed) -> Feed?): FeedChange? {
+    private suspend fun change(id: String, step: suspend (Feed) -> Feed?): FeedChange? {
         val change = db.withTransaction {
             val feed = dao.byId(id)?.toModel()?.takeIf { it.isRunning } ?: return@withTransaction null
             step(feed)?.copy(updatedAt = now())?.let { after ->

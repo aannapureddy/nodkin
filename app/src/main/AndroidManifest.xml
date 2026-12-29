@@ -64,6 +64,10 @@
             android:name=".alerts.LongSleepReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".alerts.FeedReceiver"
+            android:exported="false" />
+
         <!-- These two also run after a restart, before the phone is first unlocked. -->
         <receiver
             android:name=".alerts.NapAlertReceiver"

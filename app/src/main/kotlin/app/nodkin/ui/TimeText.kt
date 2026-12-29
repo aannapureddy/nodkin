@@ -10,9 +10,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import app.nodkin.R
+import app.nodkin.core.feed.Amount
+import app.nodkin.core.feed.Side
+import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.sleep.Age
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.data.ClockFormat
+import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -99,6 +103,40 @@ class TimeText(private val res: Resources, val is24Hour: Boolean, private val lo
             String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
         }
     }
+
+    /** Feeds round down, and say so when that would be nothing. */
+    fun feedLength(length: Duration): String =
+        if (length < Duration.ofMinutes(1)) res.getString(R.string.under_a_minute) else length(length)
+
+    fun spokenFeedLength(length: Duration): String =
+        if (length < Duration.ofMinutes(1)) res.getString(R.string.under_a_minute_spoken) else spokenLength(length)
+
+    /** "2 h 10 min ago". After a day, the date and time where the feed was logged. */
+    fun ago(at: Instant, zone: ZoneId, now: Instant): String = ago(at, zone, now, ::length)
+
+    fun spokenAgo(at: Instant, zone: ZoneId, now: Instant): String = ago(at, zone, now, ::spokenLength)
+
+    private fun ago(at: Instant, zone: ZoneId, now: Instant, words: (Duration) -> String): String {
+        val since = Duration.between(at, now)
+        return when {
+            since < Duration.ofMinutes(1) -> res.getString(R.string.just_now)
+            since < Duration.ofDays(1) -> res.getString(R.string.ago, words(since))
+            else -> at.atZone(zone).let { res.getString(R.string.day_and_time, shortDate(it.toLocalDate()), time(it.toLocalTime())) }
+        }
+    }
+
+    /** "left", for the middle of a sentence. */
+    fun side(side: Side): String = res.getString(if (side == Side.LEFT) R.string.left_lower else R.string.right_lower)
+
+    fun sideName(side: Side): String = res.getString(if (side == Side.LEFT) R.string.left else R.string.right)
+
+    /** "90 ml" or "3.5 oz". */
+    fun amount(amount: Amount): String = res.getString(if (amount.unit == VolumeUnit.ML) R.string.amount_ml else R.string.amount_oz, number(amount.value))
+
+    fun number(value: Double): String = NumberFormat.getInstance(locale).apply {
+        maximumFractionDigits = 2
+        isGroupingUsed = false
+    }.format(value)
 
     fun age(age: Age): String = when (age) {
         Age.NotBornYet -> res.getString(R.string.age_not_born)

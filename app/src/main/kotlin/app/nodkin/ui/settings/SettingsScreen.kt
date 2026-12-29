@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import app.nodkin.R
 import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.sleep.Age
+import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.data.ClockFormat
+import app.nodkin.data.FeedSettings
 import app.nodkin.data.ImportEntity
 import app.nodkin.ui.Choices
 import app.nodkin.ui.LocalTimeText
@@ -53,6 +57,7 @@ fun SettingsScreen(
     onClockFormat: (ClockFormat) -> Unit,
     onManualWindow: (Int?) -> Unit,
     onAlerts: (AlertSettings) -> Unit,
+    onFeeds: (FeedSettings) -> Unit,
     onImport: () -> Unit,
     onUndoImport: (String) -> Unit,
     tell: (String) -> Unit,
@@ -65,6 +70,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenTitle(stringResource(R.string.settings))
+        FeedsSection(state.feeds.settings, onFeeds)
         Column {
             state.baby?.let {
                 SettingRow(it.name, words.age(Age.of(it.birthDate, state.today.date)), onClick = onEditBaby)
@@ -115,6 +121,42 @@ fun SectionTitle(text: String) {
         style = NodkinText.Small.copy(fontWeight = FontWeight.Bold),
         color = NodkinColors.Awake,
     )
+}
+
+@Composable
+fun SwitchRow(title: String, on: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
+    HorizontalDivider(color = NodkinColors.Line)
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).heightIn(min = 64.dp).padding(vertical = 8.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            detail?.let { Text(it, style = NodkinText.Small, color = NodkinColors.Quiet) }
+        }
+        Switch(checked = on, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun FeedsSection(feeds: FeedSettings, onChange: (FeedSettings) -> Unit) {
+    Column {
+        SectionTitle(stringResource(R.string.feeds))
+        SwitchRow(stringResource(R.string.feeds_on_home), feeds.onHome) { onChange(feeds.copy(onHome = it)) }
+        HorizontalDivider(color = NodkinColors.Line)
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Choices(
+                label = stringResource(R.string.bottle_units),
+                options = listOf(VolumeUnit.ML to stringResource(R.string.unit_ml), VolumeUnit.OZ to stringResource(R.string.unit_oz)),
+                chosen = feeds.shownUnit,
+                onChoose = { unit -> unit?.let { onChange(feeds.copy(unit = it)) } },
+                color = NodkinColors.Feed,
+            )
+        }
+        SwitchRow(stringResource(R.string.ask_still_feeding), feeds.ask, stringResource(R.string.ask_still_feeding_detail)) { onChange(feeds.copy(ask = it)) }
+        HorizontalDivider(color = NodkinColors.Line)
+    }
 }
 
 @Composable

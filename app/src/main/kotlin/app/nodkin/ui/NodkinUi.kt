@@ -50,14 +50,23 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.nodkin.MainActivity
 import app.nodkin.R
+import app.nodkin.core.feed.Feed
 import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
+import app.nodkin.data.FeedChange
 import app.nodkin.data.SaveResult
 import app.nodkin.ui.backup.DataViewModel
 import app.nodkin.ui.backup.rememberRestore
 import app.nodkin.ui.calendar.CalendarScreen
 import app.nodkin.ui.edit.EditScreen
+import app.nodkin.ui.feed.BottleScreen
+import app.nodkin.ui.feed.EditFeedScreen
+import app.nodkin.ui.feed.FeedActions
+import app.nodkin.ui.feed.FeedTimerScreen
+import app.nodkin.ui.feed.FeedViewModel
+import app.nodkin.ui.feed.ForgottenFeedScreen
 import app.nodkin.ui.home.HomeScreen
 import app.nodkin.ui.imports.ImportScreen
 import app.nodkin.ui.imports.ImportViewModel
@@ -97,11 +106,26 @@ private data object EditBaby : NavKey
 @Serializable
 private data class EditSleep(val id: String?, val fromMs: Long? = null, val toMs: Long? = null) : NavKey
 
+@Serializable
+private data object FeedTiming : NavKey
+
+@Serializable
+private data object FeedForgotten : NavKey
+
+@Serializable
+private data object Bottle : NavKey
+
+@Serializable
+private data class EditFeed(val id: String?) : NavKey
+
 private val Tabs = listOf(Home, Calendar, Reports, Settings)
 
-/** [shared] is a file another app has just sent, until [onSharedTaken]. */
+/**
+ * [shared] is a file another app has just sent, until [onSharedTaken]. [asked] is what the feed
+ * notification wants shown, until [onAskedTaken].
+ */
 @Composable
-fun NodkinUi(shared: Uri?, onSharedTaken: () -> Unit) {
+fun NodkinUi(shared: Uri?, onSharedTaken: () -> Unit, asked: String?, onAskedTaken: () -> Unit) {
     val model = viewModel<MainViewModel>()
     val state = model.state.collectAsStateWithLifecycle().value
 
@@ -120,7 +144,7 @@ fun NodkinUi(shared: Uri?, onSharedTaken: () -> Unit) {
             if (state.baby == null) {
                 Setup(model, onImport = { importNext = true })
             } else {
-                Screens(state, model, shared, onSharedTaken, importNext, onImportOpened = { importNext = false })
+                Screens(state, model, shared, onSharedTaken, importNext, onImportOpened = { importNext = false }, asked, onAskedTaken)
             }
         }
     }
@@ -160,8 +184,11 @@ private fun Screens(
     onSharedTaken: () -> Unit,
     importNext: Boolean,
     onImportOpened: () -> Unit,
+    asked: String?,
+    onAskedTaken: () -> Unit,
 ) {
     val imports = viewModel<ImportViewModel>()
+    val feeds = viewModel<FeedViewModel>()
     val lastImport by imports.latest.collectAsStateWithLifecycle()
     val stack = rememberNavBackStack(Home)
     val snackbar = remember { SnackbarHostState() }
@@ -197,15 +224,19 @@ private fun Screens(
         }
     }
 
-    // Opening the app during a sleep goes straight to the timer.
+    // Opening the app during a sleep goes straight to the timer, unless Home has feeds to show beside it.
     var opened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!opened && state.running != null) stack.add(Timer)
+        if (!opened && state.running != null && !state.feeds.shown) stack.add(Timer)
         opened = true
     }
     // The sleep may be stopped from the notification while the timer is on screen.
     LaunchedEffect(state.running == null) {
         if (state.running == null) stack.removeAll { it is Timer }
+    }
+
+    LaunchedEffect(state.feeds.running == null) {
+        if (state.feeds.running == null) stack.removeAll { it is FeedTiming || it is FeedForgotten }
     }
 
     fun back() {
@@ -216,11 +247,53 @@ private fun Screens(
         if (Timer !in stack) stack.add(Timer)
     }
 
+    fun askForNotificationsIfNeeded() {
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     fun start() = model.start { result ->
         if (result is SaveResult.Saved) {
-            openTimer()
-            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            // With a feed running too, Home shows both.
+            if (state.feeds.running == null) openTimer()
+            askForNotificationsIfNeeded()
+        }
+    }
+
+    fun home() {
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    fun openFeedTimer() {
+        if (FeedTiming !in stack) stack.add(FeedTiming)
+    }
+
+    fun openForgotten() {
+        if (FeedForgotten !in stack) stack.add(FeedForgotten)
+    }
+
+    /** Offers to put a feed back exactly as it was. */
+    fun offerUndo(message: String, before: Feed) {
+        scope.launch {
+            val answer = snackbar.showSnackbar(message, res.getString(R.string.undo), duration = SnackbarDuration.Long)
+            if (answer == SnackbarResult.ActionPerformed) feeds.putBack(before) { tell(res.getString(R.string.undo_too_late)) }
+        }
+    }
+
+    fun feedSaved(change: FeedChange) {
+        home()
+        offerUndo(res.getString(R.string.feed_saved), change.before)
+    }
+
+    fun finishFeed(feed: Feed) = feeds.finish(feed, onAsk = ::openForgotten, onSaved = ::feedSaved)
+
+    LaunchedEffect(asked) {
+        if (asked != null) {
+            onAskedTaken()
+            if (state.feeds.running != null) {
+                if (asked == MainActivity.OPEN_FEED) openFeedTimer()
+                if (asked == MainActivity.END_FEED) openForgotten()
             }
         }
     }
@@ -251,8 +324,8 @@ private fun Screens(
     val top = stack.lastOrNull()
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
-        // Sits above the big button, so it never hides it.
-        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 120.dp)) },
+        // Sits above the big buttons, so it never hides them.
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = if (top is FeedTiming) 256.dp else 106.dp)) },
         bottomBar = {
             if (top in Tabs) {
                 BottomBar(top) { tab ->
@@ -279,11 +352,76 @@ private fun Screens(
                         onStart = ::start,
                         onStop = ::stop,
                         onOpenTimer = ::openTimer,
-                        onOpenSleep = { stack.add(EditSleep(it.id)) },
-                        onAddPast = { stack.add(EditSleep(null)) },
                         onUpForDay = ::upForDay,
                         onSetWindow = { stack.add(Settings) },
                         onImport = { pickExport.launch(PickExport.AnyFile) },
+                        feedActions = FeedActions(
+                            onStart = { side ->
+                                feeds.start(side) {
+                                    openFeedTimer()
+                                    askForNotificationsIfNeeded()
+                                }
+                            },
+                            onTime = { feed, side -> feeds.time(feed.id, side) },
+                            onDone = ::finishFeed,
+                            onBottle = { stack.add(Bottle) },
+                            onAddPast = { stack.add(EditFeed(null)) },
+                            onOpen = { if (it.isRunning) openFeedTimer() else stack.add(EditFeed(it.id)) },
+                        ),
+                    )
+                }
+                entry<FeedTiming> {
+                    state.feeds.running?.let { feed ->
+                        FeedTimerScreen(
+                            feed = feed,
+                            onBack = ::back,
+                            onTime = { feeds.time(feed.id, it) },
+                            onPause = { feeds.pause(feed.id) },
+                            onDone = { finishFeed(feed) },
+                            onDiscard = { feeds.discard(feed.id) },
+                            onWrongSide = { side ->
+                                feeds.wrongSide(feed.id) { offerUndo(res.getString(R.string.moved_to_side, words.side(side)), it.before) }
+                            },
+                            onChangeStart = { start, onResult -> feeds.changeStart(feed.id, start, onResult) },
+                        )
+                    }
+                }
+                entry<FeedForgotten> {
+                    state.feeds.running?.let { feed ->
+                        ForgottenFeedScreen(
+                            feed = feed,
+                            onBack = ::back,
+                            onStillFeeding = {
+                                feeds.stillFeeding(feed.id)
+                                back()
+                                openFeedTimer()
+                            },
+                            onEnd = { feeds.finishAfter(feed.id, it, ::feedSaved) },
+                            onKeepAll = { feeds.finishAnyway(feed.id, ::feedSaved) },
+                        )
+                    }
+                }
+                entry<Bottle> {
+                    BottleScreen(
+                        onDone = ::back,
+                        onSaved = {
+                            back()
+                            tell(res.getString(R.string.feed_saved))
+                        },
+                    )
+                }
+                entry<EditFeed> { key ->
+                    EditFeedScreen(
+                        feedId = key.id,
+                        onDone = ::back,
+                        onSaved = {
+                            back()
+                            tell(res.getString(R.string.feed_saved))
+                        },
+                        onDeleted = {
+                            back()
+                            offerUndo(res.getString(R.string.feed_deleted), it)
+                        },
                     )
                 }
                 entry<Timer> {
@@ -329,6 +467,7 @@ private fun Screens(
                         onClockFormat = model::setClockFormat,
                         onManualWindow = model::setManualWindow,
                         onAlerts = model::setAlerts,
+                        onFeeds = feeds::setSettings,
                         onImport = { pickExport.launch(PickExport.AnyFile) },
                         onUndoImport = { id -> imports.undo(id) { tell(res.getString(R.string.import_undone)) } },
                         tell = ::tell,
