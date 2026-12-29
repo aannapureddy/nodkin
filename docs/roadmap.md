@@ -1,0 +1,28 @@
+# Roadmap
+
+Nodkin began as a nap tracker. Feeds came next, because remembering which side was last was the main reason to keep a second app.
+
+| Version | What it adds | State |
+|---|---|---|
+| 0.1 to 0.5 | Nap log and timer, estimates, alerts, import, reports, backup | Done |
+| 0.5.1 | Huckleberry import offered during setup | Done |
+| 0.6.0 | Feeds: last 3 sides, timer, bottles, notification, backup | Done |
+| 0.7.0 | Feed history: Huckleberry import, calendar lane, spreadsheet export | Next |
+| 0.8.0 | Seven-day feed report | Planned |
+| Later | Live Update and a Home screen widget | Ask first |
+
+## Rules for feeds
+
+- **Answer one question first:** which side was last, for how long, and how long ago that feed started.
+- **Never** suggest a side, remind, set a target, show an average or say what is normal.
+- **Never guess.** If the order wasn't recorded, say so.
+- **Never end a feed automatically.** After an hour on one side, ask once, silently.
+- **Naps come first.** No feed change can move a nap estimate or its alert. `FeedsLeaveNapsAloneTest` holds the app to that.
+
+## How feeds are built
+
+- `core/feed` has the rules, with no Android code: timing, wrong side, last sides, overlaps and units.
+- A running feed keeps every timed stretch. A finished one keeps only the minutes per side and the last side.
+- Bottle amounts keep the unit they were entered in, so 3.5 oz never turns into 3.49.
+- `FeedRepository` is the only way to change feeds. It refreshes the feed notification and nothing else.
+- A backup with feeds is marked format 2. Older versions refuse it rather than drop the feeds. Older backups still open.

@@ -113,7 +113,9 @@ Let the parent bring in past sleeps from a Huckleberry CSV export. Offer it duri
 
 ## Not in version 1
 
-Feeding and diaper logs, AI chat, sleep-training plans, payments and phone-to-phone sharing. Use unique ids and updated times so sharing can be added later.
+Diaper logs, AI chat, sleep-training plans, payments and phone-to-phone sharing. Use unique ids and updated times so sharing can be added later.
+
+Feeding logs were on this list. They were added later: see the [roadmap](roadmap.md).
 
 ## Build order
 

@@ -1,4 +1,6 @@
-# Alert tests on your phone
+# Tests on your phone
+
+## Alerts
 
 The alerts pass on an Android 17 emulator. A real phone adds things an emulator can't show, such as its own battery saving and Do Not Disturb. These take a day of normal use. Until they pass, keep Huckleberry's alerts on too.
 
@@ -13,3 +15,15 @@ The alerts pass on an Android 17 emulator. A real phone adds things an emulator 
 **Do Not Disturb** can silence alerts. If you want them through, allow Nodkin under **Settings > Modes > Do Not Disturb > Apps**.
 
 **Force stop** in Android's settings cancels alerts until you open Nodkin again. No app can avoid that. Swiping the app away is fine.
+
+## Feeds
+
+One real night tells more than any emulator.
+
+1. **In the dark, one-handed.** Start a side, switch, and tap Done. Was anything hard to reach or read?
+2. **From the lock screen.** Lock the phone during a feed. Switch and Done should be on the notification.
+3. **Next feed.** Does Home answer "which side was last?" at a glance?
+4. **Leave one running.** After an hour, "Still feeding?" should appear without a sound. Pick how long it really was.
+5. **Bottle.** Log one. The next bottle should start at the same amount.
+
+If the lock screen says "Timer running" with no side, the phone is set to hide private notifications. Android's settings under **Notifications > Notifications on lock screen** change that.
