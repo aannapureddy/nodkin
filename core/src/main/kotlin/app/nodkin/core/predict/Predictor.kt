@@ -104,17 +104,17 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
         return if (bedtime != null && nap.at >= bedtime.minus(config.bedtimeMargin)) Outlook.Bedtime(woke, bedtime) else nap
     }
 
-    /** Whether [period] is one the prediction would learn from, for a baby with this [typical] window. */
-    fun counts(period: AwakePeriod, typical: WakeWindow): Boolean =
+    /** Whether [period] is one to learn from, for a baby whose [longest] usual window is this many minutes. */
+    fun counts(period: AwakePeriod, longest: Long): Boolean =
         isDaytime(period.after, period.woke) &&
             period.length >= config.shortestPeriod &&
-            period.length.toMinutes() <= typical.longest * config.longestPeriodFactor
+            period.length.toMinutes() <= longest * config.longestPeriodFactor
 
     private fun calculate(last: Sleep, woke: Instant, history: List<AwakePeriod>, typical: WakeWindow): Outlook.Nap {
         val oldest = woke.minus(config.history)
         val position = if (last.type == SleepType.NIGHT) Position.BEFORE_FIRST_NAP else Position.BETWEEN_NAPS
         val lengths = history
-            .filter { it.woke >= oldest && it.woke < woke && counts(it, typical) }
+            .filter { it.woke >= oldest && it.woke < woke && counts(it, typical.longest.toLong()) }
             .filter { baby.usualBedtime == null || positionOf(it) == position }
             .map { it.length.toMinutes() }
         val median = median(lengths)

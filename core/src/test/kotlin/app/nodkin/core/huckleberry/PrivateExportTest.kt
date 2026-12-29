@@ -4,13 +4,14 @@ import app.nodkin.core.predict.BabyFacts
 import app.nodkin.core.predict.Outlook
 import app.nodkin.core.predict.Predictor
 import app.nodkin.core.predict.WakeWindows
-import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.report.Reports
 import java.io.File
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Properties
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -100,6 +101,17 @@ class PrivateExportTest {
     }
 
     @Test
+    fun `Reports agrees with the replay`() {
+        val last = time("last.end").atZone(zone).toLocalDate()
+        val days = ChronoUnit.DAYS.between(LocalDate.parse(text("replay.from")), last).toInt() + 1
+        val report = Reports(baby).report(preview.sleeps, emptyMap(), last, days, zone, time("last.end"))
+        val accuracy = checkNotNull(report.accuracy)
+        assertEquals(number("replay.cases"), accuracy.sleeps)
+        assertEquals(text("replay.median").toDouble(), accuracy.medianError, 0.0)
+        assertEquals(text("replay.ageOnlyMedian").toDouble(), accuracy.ageOnlyMedianError)
+    }
+
+    @Test
     fun `replaying past wakings gives the expected errors`() {
         val predictor = Predictor(baby)
         val periods = predictor.periods(preview.sleeps)
@@ -108,7 +120,7 @@ class PrivateExportTest {
         val ageOnly = mutableListOf<Long>()
         periods.forEachIndexed { i, period ->
             val typical = WakeWindows.forMonths(baby.months(period.woke.atZone(zone).toLocalDate()))
-            if (period.woke < from || typical == null || !predictor.counts(period, typical)) return@forEachIndexed
+            if (period.woke < from || typical == null || !predictor.counts(period, typical.longest.toLong())) return@forEachIndexed
             val nap = predictor.after(period.after, period.woke, periods.take(i)) as Outlook.Nap
             errors += abs(nap.window.minus(period.length).toMinutes())
             ageOnly += abs(typical.start - period.length.toMinutes())
