@@ -138,7 +138,7 @@ private fun Awake(
             BigNumber(words.length(awake), words.spokenLength(awake), NodkinColors.Text, 84.sp)
             state.prediction?.let {
                 Spacer(Modifier.height(16.dp))
-                NextNap(it.outlook, now, onUpForDay, onSetWindow)
+                NextNap(it.outlook, state.alerts, now, onUpForDay, onSetWindow)
             }
         } else {
             Text(stringResource(R.string.last_sleep_ended), color = NodkinColors.Quiet)

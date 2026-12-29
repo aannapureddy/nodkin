@@ -50,6 +50,9 @@ class PredictionRepository(
         }
     }
 
+    /** Notes when the parent was alerted about a waking. */
+    suspend fun markAlerted(sleepId: String, at: Instant) = db.predictions().markAlerted(sleepId, at.toEpochMilli())
+
     private suspend fun record(nap: Outlook.Nap) {
         val before = db.predictions().bySleep(nap.after.id)
         val new = PredictionEntity(

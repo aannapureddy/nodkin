@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.nodkin.R
+import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.sleep.Age
 import app.nodkin.data.ClockFormat
 import app.nodkin.data.ImportEntity
@@ -51,6 +52,7 @@ fun SettingsScreen(
     onEditBaby: () -> Unit,
     onClockFormat: (ClockFormat) -> Unit,
     onManualWindow: (Int?) -> Unit,
+    onAlerts: (AlertSettings) -> Unit,
     onImport: () -> Unit,
     onUndoImport: (String) -> Unit,
     tell: (String) -> Unit,
@@ -73,6 +75,7 @@ fun SettingsScreen(
             }
             HorizontalDivider(color = NodkinColors.Line)
         }
+        AlertsSection(state.alerts, onAlerts)
         Column {
             SectionTitle(stringResource(R.string.prediction))
             val window = state.manualWindow?.let { words.length(Duration.ofMinutes(it.toLong())) }

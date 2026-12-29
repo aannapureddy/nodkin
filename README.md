@@ -6,6 +6,7 @@ Nap times are estimates. Your baby's sleepy cues come first.
 
 - [Requirements](docs/requirements.md)
 - [Build plan](docs/plan.md)
+- [Alert tests on your phone](docs/phone-tests.md)
 
 ## Set up a Mac to build it
 

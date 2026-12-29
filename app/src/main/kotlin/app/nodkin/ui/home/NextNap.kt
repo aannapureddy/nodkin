@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
@@ -21,14 +23,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.nodkin.R
+import app.nodkin.core.alert.AlertPlan
+import app.nodkin.core.alert.AlertPlanner
+import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.predict.Basis
 import app.nodkin.core.predict.Outlook
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.clockLength
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.OutlineButton
+import app.nodkin.ui.settings.rememberAlertsAllowed
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 import java.time.Duration
@@ -36,16 +43,19 @@ import java.time.Instant
 
 /** What comes next while the baby is awake, or why there is no estimate. */
 @Composable
-fun NextNap(outlook: Outlook, now: Instant, onUpForDay: (Sleep) -> Unit, onSetWindow: () -> Unit) {
+fun NextNap(outlook: Outlook, alerts: AlertSettings, now: Instant, onUpForDay: (Sleep) -> Unit, onSetWindow: () -> Unit) {
     val words = LocalTimeText.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (outlook) {
             is Outlook.Nap -> {
                 WindowBar(outlook, now)
-                Column {
-                    val label = if (now > outlook.to) R.string.next_nap_passed else R.string.next_nap
-                    Text(stringResource(label), style = NodkinText.Small, color = NodkinColors.Quiet)
-                    Text(words.range(outlook.from, outlook.to), style = NodkinText.Title, color = NodkinColors.Sleep)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        val label = if (now > outlook.to) R.string.next_nap_passed else R.string.next_nap
+                        Text(stringResource(label), style = NodkinText.Small, color = NodkinColors.Quiet)
+                        Text(words.range(outlook.from, outlook.to), style = NodkinText.Title, color = NodkinColors.Sleep)
+                    }
+                    AlertTime(outlook, alerts, now)
                 }
                 Reason(outlook.basis)
             }
@@ -68,6 +78,15 @@ fun NextNap(outlook: Outlook, now: Instant, onUpForDay: (Sleep) -> Unit, onSetWi
             Outlook.Asleep, Outlook.NothingLogged -> Unit
         }
     }
+}
+
+/** When the alert will come, if one is still due. */
+@Composable
+private fun AlertTime(nap: Outlook.Nap, alerts: AlertSettings, now: Instant) {
+    val words = LocalTimeText.current
+    val plan = AlertPlanner.plan(nap, alerts, now, words.zone, alerted = true) as? AlertPlan.At ?: return
+    val text = if (rememberAlertsAllowed()) stringResource(R.string.alert_at, words.shortTime(plan.time)) else stringResource(R.string.alert_blocked)
+    Text(text, style = NodkinText.Small, color = NodkinColors.Quiet, textAlign = TextAlign.End)
 }
 
 @Composable

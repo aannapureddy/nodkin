@@ -43,6 +43,8 @@
     <string name="no_sleeps_text">Tap the button when your baby falls asleep.</string>
     <string name="cues_first">Your baby\'s sleepy cues come first.</string>
     <string name="next_nap">Next nap, likely</string>
+    <string name="alert_at">Alert\n%1$s</string>
+    <string name="alert_blocked">Alerts\nblocked</string>
     <string name="next_nap_passed">The nap was likely</string>
     <string name="bedtime_next">Bedtime next</string>
     <string name="around">around %1$s</string>
@@ -230,6 +232,23 @@
     <string name="clock_24">24-hour</string>
     <string name="safe_sleep">Safe sleep guide</string>
     <string name="safe_sleep_source">American Academy of Pediatrics, opens in your browser</string>
+    <string name="alerts">Alerts</string>
+    <string name="nap_alerts">Nap alerts</string>
+    <string name="alerts_blocked">Android is blocking alerts</string>
+    <string name="alerts_blocked_fix">Tap to allow notifications</string>
+    <string name="alerts_inexact">Android isn\'t allowing exact alarms, so alerts may be late.</string>
+    <string name="alert_me">Alert me</string>
+    <string name="lead_why">Before the likely nap time</string>
+    <string name="lead_before">%1$s before</string>
+    <string name="lead_zero">At the likely time</string>
+    <string name="quiet_hours">Quiet hours</string>
+    <string name="quiet_why">No nap alerts during these hours. Home still shows the time.</string>
+    <string name="quiet_from">From</string>
+    <string name="quiet_to">Until</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="send_test">Send a test alert</string>
+    <string name="send_test_detail">Hear it as you would for a nap</string>
     <string name="prediction">Prediction</string>
     <string name="wake_window">Wake window</string>
     <string name="wake_window_why">How long your baby stays awake between sleeps</string>
@@ -273,6 +292,13 @@
     <string name="version">Version %1$s</string>
 
     <!-- Notification -->
+    <string name="still_asleep_title">Still asleep?</string>
+    <string name="still_asleep_notification">If your baby woke earlier, tap to set when.</string>
+    <string name="channel_alerts">Nap alerts</string>
+    <string name="alert_title">Nap likely around %1$s</string>
+    <string name="alert_text">Awake for %1$s. Watch for sleepy cues.</string>
+    <string name="test_title">Test alert</string>
+    <string name="test_text">Nap alerts will look and sound like this.</string>
     <string name="channel_timer">Running timer</string>
     <string name="timer_notification_title">Baby is asleep</string>
     <string name="timer_notification_text">Tap to open the timer.</string>

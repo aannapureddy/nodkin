@@ -2,11 +2,16 @@ package app.nodkin.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.nodkin.core.alert.AlertSettings
+import app.nodkin.core.alert.QuietHours
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -26,6 +31,31 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         store.edit { if (minutes == null) it.remove(MANUAL_WINDOW) else it[MANUAL_WINDOW] = minutes }
     }
 
+    val alerts: Flow<AlertSettings> = store.data.map { prefs ->
+        fun time(key: Preferences.Key<Int>, otherwise: LocalTime) = prefs[key]?.let { LocalTime.ofSecondOfDay(it * 60L) } ?: otherwise
+        AlertSettings(
+            on = prefs[ALERTS_ON] ?: true,
+            lead = Duration.ofMinutes((prefs[LEAD] ?: DEFAULT_LEAD).toLong()),
+            quiet = if (prefs[QUIET_ON] == true) {
+                QuietHours(time(QUIET_FROM, LocalTime.of(20, 0)), time(QUIET_TO, LocalTime.of(6, 0)))
+            } else {
+                null
+            },
+        )
+    }
+
+    suspend fun setAlerts(alerts: AlertSettings) {
+        store.edit { prefs ->
+            prefs[ALERTS_ON] = alerts.on
+            prefs[LEAD] = alerts.lead.toMinutes().toInt()
+            prefs[QUIET_ON] = alerts.quiet != null
+            alerts.quiet?.let {
+                prefs[QUIET_FROM] = it.from.toSecondOfDay() / 60
+                prefs[QUIET_TO] = it.to.toSecondOfDay() / 60
+            }
+        }
+    }
+
     suspend fun setClockFormat(format: ClockFormat) {
         store.edit { it[CLOCK] = format.name }
     }
@@ -40,6 +70,12 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     private companion object {
         val CLOCK = stringPreferencesKey("clock_format")
+        const val DEFAULT_LEAD = 15
+        val ALERTS_ON = booleanPreferencesKey("alerts_on")
+        val LEAD = intPreferencesKey("alert_lead")
+        val QUIET_ON = booleanPreferencesKey("quiet_on")
+        val QUIET_FROM = intPreferencesKey("quiet_from")
+        val QUIET_TO = intPreferencesKey("quiet_to")
         val MANUAL_WINDOW = intPreferencesKey("manual_window")
         val LAST_BACKUP = longPreferencesKey("last_backup")
     }

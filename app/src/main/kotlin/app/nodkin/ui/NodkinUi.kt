@@ -295,6 +295,7 @@ private fun Screens(state: MainState, model: MainViewModel, shared: Uri?, onShar
                         onEditBaby = { stack.add(EditBaby) },
                         onClockFormat = model::setClockFormat,
                         onManualWindow = model::setManualWindow,
+                        onAlerts = model::setAlerts,
                         onImport = { pickExport.launch(PickExport.AnyFile) },
                         onUndoImport = { id -> imports.undo(id) { tell(res.getString(R.string.import_undone)) } },
                         tell = ::tell,
