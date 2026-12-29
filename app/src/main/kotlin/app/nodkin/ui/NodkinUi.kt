@@ -49,8 +49,12 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import app.nodkin.R
+import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.data.SaveResult
+import app.nodkin.ui.backup.DataViewModel
+import app.nodkin.ui.backup.rememberRestore
+import app.nodkin.ui.calendar.CalendarScreen
 import app.nodkin.ui.edit.EditScreen
 import app.nodkin.ui.home.HomeScreen
 import app.nodkin.ui.settings.SettingsScreen
@@ -59,6 +63,7 @@ import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 import app.nodkin.ui.theme.NodkinTheme
 import app.nodkin.ui.timer.TimerScreen
+import java.time.Instant
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -72,10 +77,15 @@ private data object Timer : NavKey
 private data object Settings : NavKey
 
 @Serializable
+private data object Calendar : NavKey
+
+@Serializable
 private data object EditBaby : NavKey
 
 @Serializable
-private data class EditSleep(val id: String?) : NavKey
+private data class EditSleep(val id: String?, val fromMs: Long? = null, val toMs: Long? = null) : NavKey
+
+private val Tabs = listOf(Home, Calendar, Settings)
 
 @Composable
 fun NodkinUi() {
@@ -90,15 +100,29 @@ fun NodkinUi() {
 
     NodkinTheme {
         if (state == null) return@NodkinTheme
-        CompositionLocalProvider(LocalTimeText provides rememberTimeText(state.clockFormat)) {
+        CompositionLocalProvider(LocalTimeText provides rememberTimeText(state.clockFormat, state.today.zone)) {
             if (state.baby == null) {
-                Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { insets ->
-                    Box(Modifier.padding(insets)) { BabyForm(existing = null, onSave = model::saveBaby) }
-                }
+                Setup(model)
             } else {
                 Screens(state, model)
             }
         }
+    }
+}
+
+@Composable
+private fun Setup(model: MainViewModel) {
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val res = LocalResources.current
+    val restore = rememberRestore(viewModel<DataViewModel>(), replaces = false) { message ->
+        scope.launch { snackbar.showSnackbar(res.getString(message), duration = SnackbarDuration.Long) }
+    }
+    Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 160.dp)) },
+    ) { insets ->
+        Box(Modifier.padding(insets)) { BabyForm(existing = null, onSave = model::saveBaby, onRestore = restore) }
     }
 }
 
@@ -160,8 +184,12 @@ private fun Screens(state: MainState, model: MainViewModel) {
         // Sits above the big button, so it never hides it.
         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 120.dp)) },
         bottomBar = {
-            if (top is Home || top is Settings) {
-                BottomBar(onSettings = top is Settings, goHome = ::back, goSettings = { stack.add(Settings) })
+            if (top in Tabs) {
+                BottomBar(top) { tab ->
+                    // Home stays at the bottom of the stack, so Back always returns to it.
+                    while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                    if (tab != Home) stack.add(tab)
+                }
             }
         },
     ) { insets ->
@@ -200,13 +228,27 @@ private fun Screens(state: MainState, model: MainViewModel) {
                 entry<EditSleep> { key ->
                     EditScreen(
                         sleepId = key.id,
+                        offered = if (key.fromMs != null && key.toMs != null) {
+                            Gap(Instant.ofEpochMilli(key.fromMs), Instant.ofEpochMilli(key.toMs))
+                        } else {
+                            null
+                        },
                         onDone = ::back,
                         onOpenSleep = { if (it.isRunning) openTimer() else stack.add(EditSleep(it.id)) },
                     )
                 }
+                entry<Calendar> {
+                    CalendarScreen(
+                        state = state,
+                        onOpenSleep = { if (it.isRunning) openTimer() else stack.add(EditSleep(it.id)) },
+                        onAdd = { stack.add(EditSleep(null, it.from.toEpochMilli(), it.to.toEpochMilli())) },
+                    )
+                }
                 entry<Settings> {
                     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
-                    SettingsScreen(state, version, { stack.add(EditBaby) }, model::setClockFormat)
+                    SettingsScreen(state, version, { stack.add(EditBaby) }, model::setClockFormat) { message ->
+                        scope.launch { snackbar.showSnackbar(message, duration = SnackbarDuration.Long) }
+                    }
                 }
                 entry<EditBaby> {
                     BabyForm(
@@ -224,12 +266,18 @@ private fun Screens(state: MainState, model: MainViewModel) {
 }
 
 @Composable
-private fun BottomBar(onSettings: Boolean, goHome: () -> Unit, goSettings: () -> Unit) {
+private fun BottomBar(current: NavKey?, onChoose: (NavKey) -> Unit) {
     Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
         HorizontalDivider(color = NodkinColors.Line)
         Row(Modifier.fillMaxWidth().selectableGroup()) {
-            Tab(stringResource(R.string.nav_home), !onSettings, Modifier.weight(1f)) { if (onSettings) goHome() }
-            Tab(stringResource(R.string.nav_settings), onSettings, Modifier.weight(1f)) { if (!onSettings) goSettings() }
+            Tabs.forEach { tab ->
+                val name = when (tab) {
+                    Home -> R.string.nav_home
+                    Calendar -> R.string.nav_calendar
+                    else -> R.string.nav_settings
+                }
+                Tab(stringResource(name), tab == current, Modifier.weight(1f)) { if (tab != current) onChoose(tab) }
+            }
         }
     }
 }

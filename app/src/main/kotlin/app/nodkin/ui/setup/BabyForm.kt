@@ -45,7 +45,7 @@ import java.time.LocalTime
 
 /** The baby's details: first-run setup when [existing] is null, otherwise an edit. */
 @Composable
-fun BabyForm(existing: Baby?, onSave: (Baby) -> Unit, onCancel: (() -> Unit)? = null) {
+fun BabyForm(existing: Baby?, onSave: (Baby) -> Unit, onCancel: (() -> Unit)? = null, onRestore: (() -> Unit)? = null) {
     var name by rememberSaveable { mutableStateOf(existing?.name.orEmpty()) }
     var birth by rememberSaveable { mutableStateOf(existing?.birthDate) }
     var early by rememberSaveable { mutableStateOf(existing?.bornBefore37Weeks ?: false) }
@@ -108,6 +108,7 @@ fun BabyForm(existing: Baby?, onSave: (Baby) -> Unit, onCancel: (() -> Unit)? = 
                 },
             )
             onCancel?.let { QuietButton(stringResource(R.string.cancel), it) }
+            onRestore?.let { QuietButton(stringResource(R.string.restore_at_setup), it) }
         }
     }
 }

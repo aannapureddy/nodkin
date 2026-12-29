@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepProblem
 import app.nodkin.core.sleep.SleepType
@@ -27,15 +28,15 @@ class EditViewModel(app: Application) : AndroidViewModel(app) {
     var problem by mutableStateOf<SleepProblem?>(null)
         private set
 
-    fun load(id: String?, onMissing: () -> Unit) {
+    fun load(id: String?, offered: Gap?, onMissing: () -> Unit) {
         if (draft != null) return
         viewModelScope.launch {
             if (id == null) {
                 val zone = ZoneId.systemDefault()
-                val end = Instant.now().truncatedTo(ChronoUnit.MINUTES)
+                val end = offered?.to ?: Instant.now().truncatedTo(ChronoUnit.MINUTES)
                 draft = Sleep(
                     id = UUID.randomUUID().toString(),
-                    start = end.minus(Duration.ofMinutes(30)),
+                    start = offered?.from ?: end.minus(Duration.ofMinutes(30)),
                     startZone = zone,
                     end = end,
                     endZone = zone,

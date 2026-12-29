@@ -1,0 +1,120 @@
+package app.nodkin.ui.calendar
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.nodkin.R
+import app.nodkin.core.sleep.Day
+import app.nodkin.core.sleep.Gap
+import app.nodkin.core.sleep.Sleep
+import app.nodkin.ui.LocalTimeText
+import app.nodkin.ui.MainState
+import app.nodkin.ui.ScreenTitle
+import app.nodkin.ui.rememberNow
+import app.nodkin.ui.theme.NodkinColors
+import app.nodkin.ui.theme.NodkinText
+import java.time.LocalDate
+
+@Composable
+fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onAdd: (Gap) -> Unit) {
+    val model = viewModel<CalendarViewModel>()
+    val now by rememberNow()
+    val words = LocalTimeText.current
+    val today = state.today.date
+    val zone = state.today.zone
+    var week by rememberSaveable { mutableStateOf(false) }
+    // Null means "today", so the calendar moves on by itself at midnight.
+    var chosen by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    val date = chosen ?: today
+    val step = if (week) 7L else 1L
+
+    fun go(to: LocalDate) {
+        chosen = to.takeIf { it < today }
+    }
+
+    val days = remember(date, week, zone) {
+        val first = if (week) 6L downTo 0L else 0L downTo 0L
+        first.map { Day(date.minusDays(it), zone) }
+    }
+    val sleeps by remember(days) { model.sleeps(days.first(), days.last()) }.collectAsState(null)
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            val title = when {
+                week && date == today -> stringResource(R.string.last_7_days)
+                week -> stringResource(R.string.range, words.shortDate(days.first().date), words.shortDate(days.last().date))
+                else -> words.day(date, today)
+            }
+            ScreenTitle(title, Modifier.weight(1f))
+            Arrow("‹", stringResource(if (week) R.string.earlier_week else R.string.earlier_day), true) { go(date.minusDays(step)) }
+            Arrow("›", stringResource(if (week) R.string.later_week else R.string.later_day), date < today) { go(date.plusDays(step)) }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Segment(stringResource(R.string.day), !week, Modifier.weight(1f)) { week = false }
+            Segment(stringResource(R.string.week), week, Modifier.weight(1f)) { week = true }
+        }
+        val loaded = sleeps ?: return@Column
+        if (week) {
+            WeekView(days, loaded, today, now) {
+                week = false
+                go(it)
+            }
+        } else {
+            DayView(days.single(), loaded, now, onOpenSleep, onAdd)
+        }
+    }
+}
+
+@Composable
+private fun Arrow(symbol: String, spoken: String, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick, Modifier.size(56.dp).semantics { contentDescription = spoken }, enabled = enabled) {
+        Text(symbol, fontSize = 32.sp, color = if (enabled) NodkinColors.Text else NodkinColors.Line)
+    }
+}
+
+@Composable
+fun Segment(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) NodkinColors.Text else NodkinColors.Panel)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = NodkinText.BodyBold, color = if (selected) NodkinColors.Ground else NodkinColors.Quiet)
+    }
+}
