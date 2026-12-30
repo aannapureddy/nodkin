@@ -217,7 +217,7 @@ private fun Screens(
     }
 
     fun back() {
-        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (stack.size > 1 && stack.removeAt(stack.lastIndex) == Import) imports.close()
     }
 
     fun openTimer() {
@@ -489,16 +489,14 @@ private fun Screens(
                         onImport = {
                             imports.save(
                                 onDone = { sleepCount, feedCount ->
-                                    while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                                    // Unless another file was opened in the meantime.
+                                    if (imports.preview == null) while (stack.size > 1) stack.removeAt(stack.lastIndex)
                                     tell(res.getString(R.string.imported, words.records(sleepCount, feedCount)))
                                 },
                                 onProblem = { tell(res.getString(it)) },
                             )
                         },
-                        onCancel = {
-                            back()
-                            imports.close()
-                        },
+                        onCancel = ::back,
                     )
                 }
                 entry<EditBaby> {
