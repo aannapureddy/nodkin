@@ -36,25 +36,25 @@ object Wakings {
         return nights
     }
 
-    /**
-     * The date a [night] counts on: the one it began on, by the clock where the baby slept. Sleeping
-     * again after that morning's wake-up counts on the new day.
-     */
-    fun dateOf(night: List<Sleep>, sleeps: List<Sleep>): LocalDate {
-        val first = night.first()
-        val evening = nightOf(first)
-        val local = first.start.atZone(first.startZone)
-        val morning = morningWakeUp(sleeps, local.toLocalDate(), local.zone)
-        return if (morning != null && first.start >= morning) local.toLocalDate() else evening
-    }
+    /** The same sleeps with each night as one, from its first moment to its last, so wakings can't change where a day begins. */
+    fun wholeNights(sleeps: List<Sleep>): List<Sleep> = sleeps.filter { it.type != SleepType.NIGHT } +
+        nights(sleeps).map { it.first().copy(end = it.last().end, endZone = it.last().endZone, upForDay = it.last().upForDay) }
 
     /** Whether [b], the next sleep after [a], is more of the same night. */
     private fun goesOn(a: Sleep, b: Sleep) =
-        a.type == SleepType.NIGHT && b.type == SleepType.NIGHT && a.end != null && !a.upForDay && nightOf(a) == nightOf(b)
+        a.type == SleepType.NIGHT && b.type == SleepType.NIGHT && a.end != null && !a.upForDay && isSameNight(a, b)
 
-    /** A night runs from noon to noon. */
-    private fun nightOf(sleep: Sleep): LocalDate {
-        val local = sleep.start.atZone(sleep.startZone)
+    /**
+     * Whether night sleep [b] belongs to the same night as [a] before it. Both are judged by the clock
+     * where [a] began: flying east over the date line, two nights can begin on the same date. After
+     * [LongestAwake] it is another night, whatever the clock says, because a flight can shorten the day.
+     */
+    fun isSameNight(a: Sleep, b: Sleep): Boolean =
+        nightOf(a, a.startZone) == nightOf(b, a.startZone) && (a.end == null || clockLength(a.end, b.start) < LongestAwake)
+
+    /** The date of the evening before [sleep] by the clock in [zone]. A night runs from noon to noon. */
+    fun nightOf(sleep: Sleep, zone: ZoneId): LocalDate {
+        val local = sleep.start.atZone(zone)
         return if (local.toLocalTime() < LocalTime.NOON) local.toLocalDate().minusDays(1) else local.toLocalDate()
     }
 
@@ -125,5 +125,7 @@ object Wakings {
         clockLength(start, from) >= Shortest && clockLength(from, to) >= Shortest && (end == null || clockLength(to, end) >= Shortest)
 
     private val Shortest: Duration = Duration.ofMinutes(1)
+    /** Awake for this long, the baby is up, not waking in the night. */
+    val LongestAwake: Duration = Duration.ofHours(6)
     private const val STEP_SECONDS = 300L
 }
