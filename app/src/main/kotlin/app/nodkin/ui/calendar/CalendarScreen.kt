@@ -177,7 +177,7 @@ fun Segment(text: String, selected: Boolean, modifier: Modifier = Modifier, onCl
             text,
             style = NodkinText.BodyBold,
             color = if (selected) NodkinColors.Ground else NodkinColors.Quiet,
-            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = NodkinText.BodyBold.fontSize),
+            autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = NodkinText.BodyBold.fontSize),
             maxLines = 1,
             softWrap = false,
         )
