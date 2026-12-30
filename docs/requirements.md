@@ -73,7 +73,7 @@ Save the start time immediately and calculate elapsed time from it. Never rely o
 5. Let n be the number of periods in the matching group and M their median. Personal weight = n / (n + 5). Window = weight × M + (1 − weight) × start value.
 6. If the last nap was under 30 minutes, multiply the window by 0.9. This is an assumption, so make it configurable.
 7. Keep the result between the shortest and longest values. Round to the nearest whole minute, with halves rounded up. A manual window replaces steps 3–7.
-8. Predicted start = last wake time + window. Display it as a range of 15 minutes either side.
+8. Predicted start = last wake time + window. Display it as a range of 15 minutes either side. Since 0.13.0 the range is as wide as recent estimates needed: at each morning wake-up, take the misses from the last 14 days, pick the one 80% of the way up, round it up to 5 minutes and keep it between 15 and 45. With fewer than 20 scored naps it stays at 15. The predicted start and the alert don't depend on it.
 9. If the predicted start is within 90 minutes of usual bedtime, or later, show bedtime instead of another nap. Skip this rule if no usual bedtime is set, which is common at 10 weeks. After a waking between 20:00 and 05:59, make no nap prediction and send no alert.
 10. Recalculate after any sleep is started, stopped, added, edited or deleted. Give a one-line reason, such as “Based on 5 recent naps and age.”
 

@@ -27,7 +27,7 @@ Approving accepts all of these. Tell me any you don't want.
 | 4 | "Alert once immediately" could repeat after every edit. | At most one immediate alert per waking. An import never triggers one. |
 | 5 | "Hold back" during quiet hours could mean delay or drop. | Drop it, since a late nap alert is no use. Home still shows the estimate. Quiet hours start off. |
 | 6 | With a bedtime set, the "before bedtime" group never affects a nap estimate, because rule 9 shows bedtime instead. | Use it only to keep those periods out of the other groups. |
-| 7 | The range of 15 minutes either side can look like a promise. | Keep it, and have Reports show how often naps really began inside it. |
+| 7 | The range of 15 minutes either side can look like a promise. | Keep it, and have Reports show how often naps really began inside it. Since 0.13.0 its width comes from that record. |
 | 8 | Alerts influence when naps start, so live accuracy will look better than it is. | Say so in one line in Reports. |
 | 9 | Imported sleeps may overlap ones already logged in Nodkin. The prompt only covers overlaps inside the file. | Keep Nodkin's record by default, list the clash and let the parent choose. |
 | 10 | Backup arrives in stage 5, after weeks of real use. | Move JSON backup and restore to stage 2. CSV export stays in stage 5. |

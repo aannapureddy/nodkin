@@ -11,6 +11,7 @@ import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.huckleberry.Csv
 import app.nodkin.core.predict.BabyFacts
 import app.nodkin.core.predict.PredictionConfig
+import app.nodkin.core.predict.ShownEstimate
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.Sleep
@@ -88,7 +89,7 @@ class ReportsTest {
 
     @Test
     fun `what was shown at the time is what gets judged`() {
-        val shown = mapOf("n18" to ShownEstimate(at(19, "07:20"), at(19, "07:45")))
+        val shown = mapOf("n18" to ShownEstimate(at(19, "07:20"), at(19, "07:45"), Duration.ofMinutes(15)))
         val accuracy = checkNotNull(report(sleeps, shown).accuracy)
         // Errors are now 0, 15 and 40.
         assertEquals(15.0, accuracy.medianError, 0.0)
