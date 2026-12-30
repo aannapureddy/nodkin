@@ -177,7 +177,7 @@ class WakingTest {
 
             pick("Asleep again", 1, 0)
             compose.onNodeWithText("Save changes").performClick()
-            wait("Pick times inside this sleep.")
+            wait("Pick times inside this sleep")
             assertEquals("nothing is saved", listOf(whole.start to whole.end), spans())
 
             pick("Awake from", 2, 0)
@@ -204,7 +204,7 @@ class WakingTest {
             wait("Asleep again")
             pick("Asleep again", 7, 0)
             tap("Save")
-            wait("Pick times inside this sleep.")
+            wait("Pick times inside this sleep")
             pick("Asleep again", 2, 40)
             tap("Save")
             wait("1 waking, 40 min awake")
