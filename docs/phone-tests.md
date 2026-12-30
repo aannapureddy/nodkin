@@ -14,7 +14,8 @@ The alerts pass on an Android 17 emulator. A real phone adds things an emulator 
 
 8. **Start from the alert.** With the app closed, tap **Start nap** on an alert. The alert should go and "Baby is asleep" should appear.
 9. **The bedtime alert.** On an evening with a bedtime on Home, leave the phone locked. The alert should come 30 minutes before the middle of the range, also during quiet hours. Swipe the app away first, then tap **Start night sleep**. "Baby is asleep" should appear, and Home should call it a night.
-10. **Stop from the notification.** With the app still closed, tap **Stop** on "Baby is asleep". It should go, and Home should show the nap.
+10. **Correct the wake-up.** After a bedtime alert arrives, move the last wake-up by 10 minutes in the app. The alert should change its times without a sound.
+11. **Stop from the notification.** With the app still closed, tap **Stop** on "Baby is asleep". It should go, and Home should show the nap.
 
 **Do Not Disturb** can silence alerts. If you want them through, allow Nodkin under **Settings > Modes > Do Not Disturb > Apps**.
 

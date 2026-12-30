@@ -1,5 +1,6 @@
 package app.nodkin.core.predict
 
+import app.nodkin.core.sleep.LongestBelievableAwakeTime
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
 import app.nodkin.core.sleep.clockLength
@@ -55,6 +56,20 @@ sealed interface Outlook {
         /** Never before the baby woke, which only a very short window of the parent's own could cause. */
         val from: Instant get() = maxOf(woke, at.minus(margin))
         val to: Instant get() = at.plus(margin)
+    }
+
+    /**
+     * Whether there is no estimate any more only because the last wake-up is too long ago, so a sleep
+     * since then was probably not logged. Never where adding one wouldn't bring an estimate.
+     */
+    fun sleepMayBeMissing(now: Instant): Boolean {
+        val woke = when (this) {
+            is Nap -> woke
+            is Bedtime -> if (estimate.isOver(now)) return true else woke
+            is NightWaking -> after.end ?: return false
+            NothingLogged, Asleep, TooYoung, NeedsManualWindow -> return false
+        }
+        return clockLength(woke, now) >= LongestBelievableAwakeTime
     }
 }
 

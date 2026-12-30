@@ -1,5 +1,7 @@
 package app.nodkin.ui
 
+import android.Manifest
+import android.app.NotificationManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,11 +13,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
@@ -28,6 +31,7 @@ import app.nodkin.NodkinApp
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
 import app.nodkin.data.Baby
+import app.nodkin.data.SaveResult
 import app.nodkin.data.toEntity
 import java.time.Duration
 import java.time.Instant
@@ -44,6 +48,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -108,6 +113,39 @@ class WholeAppTest {
             wait("Awake since 3:00 PM")
             compose.waitForIdle()
             assertEquals("4 hours after bedtime", 0, compose.onAllNodesWithText("Bedtime", substring = true).fetchSemanticsNodes().size)
+        }
+    }
+
+    @Test
+    fun `with no night logged Home asks for it, and adding it brings the estimate back`() {
+        val message = "A sleep may be missing. Add it to see an estimate."
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        fun gone() = compose.waitUntil(10_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isEmpty() }
+        // A nap until 5:50 PM. Bedtime came next, and is over by 4:30 AM. By 7 AM that is half a day.
+        for ((time, awake) in listOf("04:30" to 640L, "07:00" to 790L)) {
+            val zone = makeIt(time)
+            fun ago(minutes: Long) = now.minus(Duration.ofMinutes(minutes))
+            runBlocking { app.sleeps.save(Sleep("nap", ago(awake + 60), zone, ago(awake), zone)) }
+            ActivityScenario.launch(MainActivity::class.java).use {
+                wait(message)
+                compose.onNodeWithText("Add a past sleep").performScrollTo().performClick()
+                wait("Add a sleep")
+                compose.onNodeWithText("Cancel").performClick()
+                wait(message)
+                assertEquals("no notification", 0, shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.size)
+                // Starting one is enough.
+                val started = runBlocking { app.sleeps.start() as SaveResult.Saved }.sleep
+                gone()
+                runBlocking { app.sleeps.delete(started.id) }
+                wait(message)
+                if (time == "07:00") {
+                    runBlocking { app.sleeps.save(Sleep("night", ago(awake - 90), zone, ago(20), zone, SleepType.NIGHT)) }
+                    gone()
+                    compose.waitUntil(10_000) { compose.onAllNodesWithText("Nap ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithText("Add a past sleep").assertDoesNotExist()
+                }
+            }
+            runBlocking { app.sleeps.delete("nap"); app.sleeps.delete("night") }
         }
     }
 

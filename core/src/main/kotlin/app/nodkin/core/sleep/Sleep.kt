@@ -98,12 +98,9 @@ data class Sleep(
     fun clockLength(now: Instant): Duration = clockLength(start, end ?: now)
 
     /** True when a running sleep is long enough to ask whether it is still going. */
-    fun isUnusuallyLong(now: Instant): Boolean = isRunning && length(now) >= askAfter(type)
+    fun isUnusuallyLong(now: Instant): Boolean = isRunning && length(now) >= askAfter
 
-    companion object {
-        fun askAfter(type: SleepType): Duration = when (type) {
-            SleepType.NAP -> Duration.ofHours(4)
-            SleepType.NIGHT -> Duration.ofHours(14)
-        }
-    }
+    /** Anything labelled night, or begun at an hour that is night by the clock, may well be the whole night. */
+    val askAfter: Duration
+        get() = Duration.ofHours(if (type == SleepType.NIGHT || SleepType.guess(start, startZone) == SleepType.NIGHT) 14 else 4)
 }

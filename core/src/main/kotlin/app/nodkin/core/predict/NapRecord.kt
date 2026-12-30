@@ -13,7 +13,7 @@ data class ShownEstimate(
     val ageOnlyAt: Instant?,
     /** How far either side of [napAt] the range went. */
     val margin: Duration,
-    /** The date of the morning wake-up that [margin] was settled at, or null if none was known. */
+    /** The date of the first wake-up of the day, which [margin] was settled at, or null if none was known. */
     val morning: LocalDate? = null,
 )
 
@@ -70,7 +70,7 @@ class NapRecord(
 
     /**
      * How far either side of the estimate the range goes after waking at [woke]. It is settled at the
-     * morning wake-up and kept all day, so it doesn't jump around. Once a range has been shown, not even
+     * day's first wake-up (see [startsDay]) and kept all day, so it doesn't jump around. Once a range has been shown, not even
      * editing or importing older sleeps changes it before the next morning.
      */
     fun marginAt(woke: Instant): Duration {
@@ -84,7 +84,7 @@ class NapRecord(
         return marginFor(misses, config)
     }
 
-    /** The date of the morning wake-up that the range after waking at [woke] was settled at. */
+    /** The date of the wake-up that the range after waking at [woke] was settled at. */
     fun morningOf(woke: Instant): LocalDate? = morningBefore(woke)?.wokeOn
 
     private val Sleep.wokeOn: LocalDate? get() = end?.atZone(endZone ?: startZone)?.toLocalDate()
@@ -92,16 +92,31 @@ class NapRecord(
     /** Whether the next sleep began in the range that was shown, or would have been. */
     fun inRange(score: Score): Boolean = score.miss <= (score.margin ?: marginAt(score.period.woke)).toMinutes()
 
-    /** Each morning is judged where the baby woke, so travelling can't turn 6:30 AM into 5:30 AM. */
     private fun morningBefore(woke: Instant): Sleep? {
         val oldest = woke.minus(config.history)
-        return sleeps.filter { sleep -> sleep.end?.let { it in oldest..woke } ?: false }.sortedByDescending { it.end }.firstOrNull { sleep ->
-            val local = sleep.end!!.atZone(sleep.endZone ?: sleep.startZone)
-            // The first check is only for speed.
-            (sleep.upForDay || (sleep.type == SleepType.NIGHT && local.toLocalTime() >= SleepType.NIGHT_ENDS)) &&
-                morningWakeUp(sleeps, local.toLocalDate(), local.zone) == sleep.end
-        }
+        return sleeps.filter { sleep -> sleep.end?.let { it in oldest..woke } ?: false }.sortedByDescending { it.end }.firstOrNull { startsDay(it) }
     }
+
+    /**
+     * Whether [sleep] ended with the morning wake-up. On a day without one, because the night was
+     * labelled a nap or not logged, the first wake-up at 6 AM or later takes its place. Only the range
+     * goes by that: calendar pages don't.
+     */
+    private fun startsDay(sleep: Sleep): Boolean {
+        if (isMorning(sleep)) return true
+        if (!sleep.wokeAfterSix) return false
+        return sleeps.none { it.wokeOn == sleep.wokeOn && ((it.wokeAfterSix && it.end!! < sleep.end!!) || isMorning(it)) }
+    }
+
+    /** Each morning is judged where the baby woke, so travelling can't turn 6:30 AM into 5:30 AM. */
+    private fun isMorning(sleep: Sleep): Boolean {
+        val local = sleep.end?.atZone(sleep.endZone ?: sleep.startZone) ?: return false
+        // The first check is only for speed.
+        return (sleep.upForDay || (sleep.type == SleepType.NIGHT && sleep.wokeAfterSix)) &&
+            morningWakeUp(sleeps, local.toLocalDate(), local.zone) == sleep.end
+    }
+
+    private val Sleep.wokeAfterSix: Boolean get() = end?.atZone(endZone ?: startZone)?.let { it.toLocalTime() >= SleepType.NIGHT_ENDS } ?: false
 
     /** Leaves out nights and gaps in logging, by the same rule the prediction learns from. */
     private fun believable(period: AwakePeriod): Boolean {

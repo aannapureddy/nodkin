@@ -131,7 +131,7 @@ class NapAlerts(private val context: Context, private val clock: Clock, val stor
     /** Redraws the timer notification once [running] is long enough to ask about. */
     fun checkOnLongSleep(running: Sleep?) {
         val check = PendingIntent.getBroadcast(context, CHECK, Intent(context, LongSleepReceiver::class.java), Flags)
-        val time = running?.start?.plus(Sleep.askAfter(running.type))
+        val time = running?.let { it.start.plus(it.askAfter) }
         if (time == null || time <= clock.instant()) {
             alarms.cancel(check)
         } else {

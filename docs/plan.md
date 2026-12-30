@@ -23,7 +23,7 @@ Approving accepts all of these. Tell me any you don't want.
 |---|---|---|
 | 1 | **An acceptance test conflicts with the rules.** Moving the wake time from 10:00 to 10:20 after the 25-minute nap makes that nap 45 minutes, so the short-nap rule stops applying. The alert moves 34 minutes (11:51 to 12:25), not 20. | Run the 20-minute test on the case before it (12:20 to 12:40), where it holds. Add the 34-minute case as its own test. |
 | 2 | "Remove the birth date" doesn't cover everything private. The prompt's test section also lists real sleep times. | Keep those expected values and the birth date in ignored `private-fixtures/`. `docs/requirements.md` says where they live. |
-| 3 | The "still going?" question at 4 hours would also interrupt normal night sleep. | Ask at 4 hours for naps only, and at 14 hours for nights. |
+| 3 | The "still going?" question at 4 hours would also interrupt normal night sleep. | Ask at 4 hours for naps only, and at 14 hours for nights. Since 0.19.0 any sleep begun between 8 PM and 5:59 AM counts as one here. |
 | 4 | "Alert once immediately" could repeat after every edit. | At most one immediate alert per waking. An import never triggers one. |
 | 5 | "Hold back" during quiet hours could mean delay or drop. | Drop it, since a late nap alert is no use. Home still shows the estimate. Quiet hours start off. |
 | 6 | With a bedtime set, the "before bedtime" group never affects a nap estimate, because rule 9 shows bedtime instead. | Use it only to keep those periods out of the other groups. |

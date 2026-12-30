@@ -358,6 +358,7 @@ private fun Screens(
                         onUpForDay = ::upForDay,
                         onSetWindow = { stack.add(Settings) },
                         onImport = { pickExport.launch(PickExport.AnyFile) },
+                        onAddPastSleep = { stack.add(EditSleep(null)) },
                         feedActions = FeedActions(
                             onStart = { side ->
                                 feeds.start(side) {

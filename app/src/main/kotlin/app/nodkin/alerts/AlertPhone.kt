@@ -41,8 +41,12 @@ internal class AlertPhone(private val context: Context, private val receiver: Cl
 
     fun clear() = notifications.cancel(id)
 
-    /** [start] handles the button named [button]. */
-    fun show(title: String, text: String, button: String? = null, start: Class<out BroadcastReceiver>? = null, id: Int = this.id) {
+    /** The title and text of the alert, while it is on screen. */
+    fun shown(): Pair<String?, String?>? = notifications.activeNotifications.firstOrNull { it.id == id }?.notification?.extras
+        ?.let { it.getString(Notification.EXTRA_TITLE) to it.getString(Notification.EXTRA_TEXT) }
+
+    /** [start] handles the button named [button]. [silently] changes an alert on screen without a sound. */
+    fun show(title: String, text: String, button: String? = null, start: Class<out BroadcastReceiver>? = null, id: Int = this.id, silently: Boolean = false) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         createChannel()
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), Flags)
@@ -55,6 +59,7 @@ internal class AlertPhone(private val context: Context, private val receiver: Cl
             .setColor(context.getColor(R.color.awake))
             .setContentIntent(open)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(silently)
         // Starting a sleep needs the saved ones, which can't be read before the first unlock.
         if (start != null && context.getSystemService(UserManager::class.java).isUserUnlocked) {
             val tapped = PendingIntent.getBroadcast(context, START, Intent(context, start), Flags)
