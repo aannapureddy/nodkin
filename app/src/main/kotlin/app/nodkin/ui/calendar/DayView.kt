@@ -66,6 +66,7 @@ import app.nodkin.ui.theme.NodkinText
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 internal val HourHeight = 72.dp
 private val LabelWidth = 68.dp
@@ -252,6 +253,8 @@ private fun SleepBlock(day: DayPage, part: DayPart, until: Instant, end: Dp, onC
     val length = words.length(sleep.clockLength(part.to))
     val kind = stringResource(if (night) R.string.night_sleep else R.string.type_nap)
     val spoken = "$kind, ${words.span(sleep)}, ${words.spokenLength(sleep.clockLength(part.to))}"
+    val lineHeight = with(LocalDensity.current) { NodkinText.Small.lineHeight.toDp() }
+    val clear = clearOfMidnight(day, part, height, lineHeight)
     val textColor = if (night) NodkinColors.Text else NodkinColors.OnSleep
     Row(
         Modifier
@@ -263,13 +266,12 @@ private fun SleepBlock(day: DayPage, part: DayPart, until: Instant, end: Dp, onC
             .background(if (night) NodkinColors.Night else NodkinColors.Sleep)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = spoken }
-            .padding(clearOfMidnight(day, part, height))
+            .padding(clear)
             .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val room = clearOfMidnight(day, part, height).let { height - it.calculateTopPadding() - it.calculateBottomPadding() }
-        val lineHeight = with(LocalDensity.current) { NodkinText.Small.lineHeight.toDp() }
+        val room = height - clear.calculateTopPadding() - clear.calculateBottomPadding()
         val large = LocalDensity.current.fontScale > 1.3f
         val bold = NodkinText.Small.copy(fontWeight = FontWeight.Bold)
         if (end > 0.dp) {
@@ -298,11 +300,13 @@ private fun SleepBlock(day: DayPage, part: DayPart, until: Instant, end: Dp, onC
     }
 }
 
-/** Keeps the text of a sleep across midnight in its larger half, so the midnight line doesn't cross it. */
-private fun clearOfMidnight(day: DayPage, part: DayPart, height: Dp): PaddingValues {
+/** Moves the text of a sleep into its larger half when the midnight line would cross it in the middle. */
+private fun clearOfMidnight(day: DayPage, part: DayPart, height: Dp, lineHeight: Dp): PaddingValues {
     val midnight = day.midnight?.takeIf { it > part.from && it < part.to } ?: return PaddingValues()
     val before = heightOf(Duration.between(part.from, midnight))
     val after = height - before
+    // Two lines of text, centered.
+    if (abs((before - height / 2).value) > lineHeight.value * 1.2f) return PaddingValues()
     return if (before >= after) PaddingValues(bottom = after) else PaddingValues(top = before)
 }
 
