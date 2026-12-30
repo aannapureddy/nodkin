@@ -3,9 +3,12 @@ package app.nodkin.ui.night
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.nodkin.FreshApp
@@ -41,6 +46,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -204,6 +210,44 @@ class WakingTest {
             wait("1 waking, 40 min awake")
             assertEquals(listOf(at(1, "20:30") to at(0, "02:00"), at(0, "02:40") to at(0, "06:40")), spans())
             assertEquals(ids, stored().map { it.id })
+        }
+    }
+
+    @Test
+    fun `a short waking is easy to tap, hides with Nights and is read out in Week`() {
+        save(at(1, "20:30"), at(0, "02:00"))
+        save(at(0, "02:08"), at(0, "06:40"))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openLastNight()
+            wait("1 waking, 8 min awake")
+            val waking = compose.onNodeWithContentDescription("Awake 8 minutes, 2:00 to 2:08 AM", substring = true).performScrollTo()
+            assertTrue("${waking.getBoundsInRoot().height}", waking.getBoundsInRoot().height >= 39.dp)
+            val nights = compose.onNode(hasText("Nights") and isToggleable())
+            nights.performClick()
+            compose.waitUntil(10_000) { !shows("Awake 8") }
+            nights.performClick()
+            wait("Awake 8 minutes")
+            compose.onNodeWithText("Week").performClick()
+            wait("Night, 10 hours 2 minutes asleep, 1 waking, 8 minutes awake")
+        }
+    }
+
+    @Test
+    fun `choosing Nap drops a waking that was being added`() {
+        save(at(1, "20:30"), at(0, "06:40"))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openLastNight()
+            wait("Night, 10 h 10 min asleep")
+            compose.onAllNodesWithContentDescription("Night sleep, 8:30 PM to 6:40 AM", substring = true).onFirst().performScrollTo().performClick()
+            wait("Add a waking")
+            compose.onNodeWithText("Add a waking").performScrollTo().performClick()
+            wait("Asleep again")
+            fun choose(type: String) = compose.onNode(hasText(type) and isSelectable()).performScrollTo().performClick()
+            choose("Nap")
+            compose.waitUntil(10_000) { !shows("Asleep again") && !shows("Add a waking") }
+            choose("Night")
+            wait("Add a waking")
+            assertEquals(false, shows("Asleep again"))
         }
     }
 
