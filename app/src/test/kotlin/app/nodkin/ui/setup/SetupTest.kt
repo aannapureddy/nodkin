@@ -336,6 +336,21 @@ class SetupTest {
     }
 
     @Test
+    fun `importing from Home comes back to Home`() {
+        runBlocking { app.db.baby().put(Baby("Testbaby", born).toEntity(Instant.now())) }
+        picked = export()
+        compose.setContent(screen)
+        wait("Import from Huckleberry")
+        compose.onNodeWithText("Import from Huckleberry").performScrollTo().performClick()
+        wait("Import 2 sleeps")
+        tap("Import 2 sleeps")
+        wait("Imported 2 sleeps")
+        wait("Start nap")
+        assertEquals(false, shows("Import 2 sleeps"))
+        assertEquals(2, sleeps().size)
+    }
+
+    @Test
     fun `finishing an import leaves a file opened meanwhile alone`() {
         compose.setContent {}
         val refreshed = CompletableDeferred<Unit>()
