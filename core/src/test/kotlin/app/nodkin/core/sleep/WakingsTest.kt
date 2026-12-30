@@ -1,6 +1,7 @@
 package app.nodkin.core.sleep
 
 import app.nodkin.core.predict.BabyFacts
+import app.nodkin.core.predict.DayPlanner
 import app.nodkin.core.predict.NapRecord
 import app.nodkin.core.predict.Outlook
 import app.nodkin.core.predict.PredictionConfig
@@ -121,6 +122,41 @@ class WakingsTest {
         assertEquals(at("08T01:35") to at("08T01:55"), offered.from to offered.to)
     }
 
+    @Test
+    fun `estimates join only wakings that were added by hand`() {
+        val live = listOf(night("07T20:30", "08T01:10"), night("08T01:35", "08T06:40"))
+        assertEquals(live, Wakings.asLogged(live))
+        val once = Wakings.split(whole, at("08T02:00"), at("08T02:20"), "a")!!
+        val twice = Wakings.split(once.after, at("08T04:00"), at("08T04:10"), "b")!!
+        assertEquals("two in one night", listOf(whole), Wakings.asLogged(listOf(twice.after, once.before, twice.before)))
+        val mixed = Wakings.split(live[1], at("08T04:00"), at("08T04:10"), "c")!!
+        assertEquals("one of each", live, Wakings.asLogged(listOf(live[0], mixed.before, mixed.after)))
+        assertEquals("the first part was deleted", listOf(once.after), Wakings.asLogged(listOf(once.after)))
+        val renamed = once.after.copy(type = SleepType.NAP)
+        assertEquals("no longer one night", listOf(once.before, renamed), Wakings.asLogged(listOf(once.before, renamed)))
+    }
+
+    @Test
+    fun `joining keeps where the night began`() {
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val before = night("07T20:30", "08T02:00").copy(startZone = tokyo, place = Place.CRIB, mood = Mood.CALM, createdAt = at("07T20:31"))
+        val after = night("08T02:20", "08T06:40").copy(place = Place.CAR, createdAt = at("08T02:21"))
+        val joined = Wakings.join(Waking(before, after))
+        assertEquals(listOf(before.start, tokyo, Place.CRIB, Mood.CALM, before.createdAt), listOf(joined.start, joined.startZone, joined.place, joined.mood, joined.createdAt))
+        assertEquals(listOf(after.end, zone, after.id), listOf(joined.end, joined.endZone, joined.id))
+    }
+
+    @Test
+    fun `a night's last part stays with it when no wake-up was logged`() {
+        val sleeps = listOf(night("06T20:30", "07T04:40"), night("07T05:05", "07T05:50"), nap("07T09:00", "07T10:00"), night("07T20:30", "08T06:10"))
+        for (usual in listOf(null, LocalTime.of(6, 0), LocalTime.of(5, 30))) {
+            val pages = CalendarPages(sleeps, zone, usual, now)
+            val nights = listOf(monday.minusDays(1), monday).map { checkNotNull(pages.page(it).night(sleeps, now)) }
+            assertEquals("usual wake-up $usual", listOf(535L to 1, 580L to 0), nights.map { it.asleep.toMinutes() to it.wakings.size })
+            assertEquals(listOf(0, 1), listOf(monday.minusDays(1), monday).map { pages.page(it).counted(sleeps).count { sleep -> sleep.type == SleepType.NAP } })
+        }
+    }
+
     /** Two weeks of three naps a day, with nights that begin at [bedtime]. */
     private fun history(bedtime: String, clockType: SleepType?): List<Sleep> = (1L..16L).flatMap { day ->
         fun on(date: LocalDate, time: String) = date.atTime(LocalTime.parse(time)).atZone(zone).toInstant()
@@ -140,7 +176,9 @@ class WakingsTest {
             fun shown(all: List<Sleep>): List<Any?> {
                 val nap = Predictor(baby).outlook(all) as Outlook.Nap
                 val config = PredictionConfig()
-                return listOf(nap.woke, nap.at, nap.basis, NapRecord(baby, config, all, emptyMap(), NapRecord.since(nap.woke)).marginAt(nap.woke))
+                val planned = DayPlanner(baby).restOfDay(all, nap.woke)
+                assertTrue(planned.size > 1)
+                return listOf(nap.woke, nap.at, nap.basis, planned, NapRecord(baby, config, all, emptyMap(), NapRecord.since(nap.woke)).marginAt(nap.woke))
             }
             val split = sleeps.flatMap { sleep ->
                 if (sleep.type == SleepType.NAP) return@flatMap listOf(sleep)
@@ -148,10 +186,23 @@ class WakingsTest {
                 Wakings.split(sleep, two, two.plusSeconds(1500), "new $two")!!.let { listOf(it.before, it.after) }
             }
             assertEquals(16, Wakings.among(split).size)
-            assertEquals("bedtime $usual", shown(sleeps), shown(split))
+            assertEquals("bedtime $usual", shown(sleeps), shown(Wakings.asLogged(split)))
             val joined = split.filter { it.type == SleepType.NAP } + Wakings.among(split).map(Wakings::join)
             assertEquals(sleeps.toSet(), joined.toSet())
         }
+    }
+
+    @Test
+    fun `adding wakings leaves the report's accuracy alone`() {
+        val sleeps = history("20:30", null)
+        val split = sleeps.flatMap { sleep ->
+            if (sleep.type == SleepType.NAP) return@flatMap listOf(sleep)
+            // So little sleep follows that it would count as a short nap.
+            val late = sleep.end!!.minusSeconds(1800)
+            Wakings.split(sleep, late, late.plusSeconds(900), "new $late")!!.let { listOf(it.before, it.after) }
+        }
+        fun accuracy(all: List<Sleep>) = Reports(BabyFacts(LocalDate.of(2026, 7, 1))).report(all, emptyMap(), monday, 14, zone, now).accuracy
+        assertEquals(checkNotNull(accuracy(sleeps)), accuracy(split))
     }
 
     @Test

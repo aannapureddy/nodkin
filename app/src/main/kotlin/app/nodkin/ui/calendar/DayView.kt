@@ -156,7 +156,7 @@ fun DayView(
                     HorizontalDivider(Modifier.offset(y = heightOf(Duration.between(day.start, it)) - 1.dp), thickness = 2.dp, color = NodkinColors.Text)
                 }
                 // Over the midnight line, which would cross the text.
-                wakings.forEach { WakingArea(day, it, end) { onOpenWaking(it) } }
+                wakings.forEach { WakingArea(day, it, now, end) { onOpenWaking(it) } }
                 feeds?.let { FeedLane(day, it, now, onOpenFeed) }
             }
         }
@@ -238,14 +238,14 @@ private fun WakeUp(day: DayPage, woke: Instant, end: Dp) {
 
 /** "Awake 25 min", between two night sleeps. A short one is easier to tap than it looks: its area reaches a little over them. */
 @Composable
-private fun WakingArea(day: DayPage, waking: Waking, end: Dp, onClick: () -> Unit) {
+private fun WakingArea(day: DayPage, waking: Waking, now: Instant, end: Dp, onClick: () -> Unit) {
     val words = LocalTimeText.current
     val from = maxOf(waking.from, day.start)
     val to = minOf(waking.to, day.end)
     val height = heightOf(Duration.between(from, to))
     fun reach(sleep: Duration) = ((TappableHeight - height) / 2).coerceIn(0.dp, heightOf(sleep) / 3)
     val above = reach(Duration.between(maxOf(waking.before.start, day.start), from).coerceAtLeast(Duration.ZERO))
-    val below = reach(Duration.between(to, waking.after.end ?: day.end).coerceAtLeast(Duration.ZERO))
+    val below = reach(Duration.between(to, waking.after.end ?: now).coerceAtLeast(Duration.ZERO))
     val spoken = stringResource(R.string.waking_spoken, words.spokenLength(waking.length), words.range(waking.from, waking.to))
     Box(
         Modifier

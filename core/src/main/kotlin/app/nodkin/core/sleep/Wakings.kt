@@ -44,9 +44,18 @@ object Wakings {
         if (!fits(sleep.start, from, to, sleep.end)) return null
         val zone = sleep.startZone
         val first = sleep.copy(id = newId, end = from, endZone = zone, mood = null, upForDay = false)
-        // Both keep [Sleep.clockType], so the estimate after this night still follows the same kind of sleep.
-        val second = sleep.copy(start = to, notes = "")
+        val second = sleep.copy(start = to, notes = "", wakingAdded = true)
         return Waking(first, second)
+    }
+
+    /**
+     * The sleeps as they were before any waking was added by hand, for estimates: noting one down later
+     * can't move them. A waking logged as it happened stays, because the estimates have always seen those.
+     */
+    fun asLogged(sleeps: List<Sleep>): List<Sleep> = sleeps.sortedBy { it.start }.fold(mutableListOf()) { logged, sleep ->
+        val added = if (sleep.wakingAdded) logged.lastOrNull()?.let { among(listOf(it, sleep)).singleOrNull() } else null
+        if (added == null) logged += sleep else logged[logged.lastIndex] = join(added)
+        logged
     }
 
     /** Times to offer for a waking the parent wants to add: 20 minutes in the middle, for them to change. */
@@ -82,6 +91,7 @@ object Wakings {
             mood = after.mood ?: before.mood,
             notes = listOf(before.notes, after.notes).filter { it.isNotBlank() }.joinToString("\n"),
             createdAt = before.createdAt,
+            wakingAdded = before.wakingAdded,
             // Undoing an import must never take a sleep the parent logged with it.
             importId = after.importId.takeIf { it == before.importId },
         )

@@ -9,6 +9,7 @@ import app.nodkin.core.predict.PredictionConfig
 import app.nodkin.core.predict.Predictor
 import app.nodkin.core.predict.ShownEstimate
 import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.sleep.Wakings
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -77,12 +78,18 @@ class PredictionRepository(
 
     private fun predict(baby: Baby, rows: List<SleepEntity>, made: List<PredictionEntity>, manual: Int?): Prediction {
         val fixed = PredictionConfig(manualWindow = manual?.let { Duration.ofMinutes(it.toLong()) })
-        val sleeps = rows.map { it.toModel() }
+        val stored = rows.map { it.toModel() }
+        val sleeps = Wakings.asLogged(stored)
         val woke = sleeps.maxByOrNull { it.start }?.end
         // Only the range comes from the record. The estimate, and so the alert, stay as they were.
         val margin = woke?.let { NapRecord(baby.facts(), fixed, sleeps, made.shown(), NapRecord.since(it)).marginAt(it) }
         val config = if (margin == null) fixed else fixed.copy(margin = margin)
-        return Prediction(Predictor(baby.facts(), config).outlook(sleeps), baby, config, sleeps)
+        val outlook = when (val found = Predictor(baby.facts(), config).outlook(sleeps)) {
+            // "Up for the day" is saved on this sleep, so it has to be the stored one.
+            is Outlook.NightWaking -> Outlook.NightWaking(stored.first { it.id == found.after.id })
+            else -> found
+        }
+        return Prediction(outlook, baby, config, sleeps)
     }
 }
 

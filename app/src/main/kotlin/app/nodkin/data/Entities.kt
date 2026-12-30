@@ -33,6 +33,7 @@ data class SleepEntity(
     @ColumnInfo(index = true) val importId: String? = null,
     /** What estimates count this as, when that differs from [type]. */
     val clockType: SleepType? = null,
+    @ColumnInfo(defaultValue = "0") val wakingAdded: Boolean = false,
 )
 
 /** One finished import, kept so it can be undone. */
@@ -108,6 +109,7 @@ fun SleepEntity.toModel() = Sleep(
     upForDay = upForDay,
     importId = importId,
     clockType = clockType,
+    wakingAdded = wakingAdded,
 )
 
 fun Sleep.toEntity() = SleepEntity(
@@ -125,6 +127,7 @@ fun Sleep.toEntity() = SleepEntity(
     upForDay = upForDay,
     importId = importId,
     clockType = clockType,
+    wakingAdded = wakingAdded,
 )
 
 fun Baby.facts() = BabyFacts(birthDate, dueDate, bornBefore37Weeks, usualBedtime)

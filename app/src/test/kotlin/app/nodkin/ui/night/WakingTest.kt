@@ -139,10 +139,10 @@ class WakingTest {
     @Test
     fun `undo leaves a night alone that has changed since`() = runBlocking {
         val waking = Waking(save(at(1, "20:30"), at(0, "02:00")), save(at(0, "02:20"), at(0, "06:40")))
-        val joined = checkNotNull(app.sleeps.removeWaking(waking))
-        app.sleeps.save(joined.copy(notes = "Added later"))
+        val removed = checkNotNull(app.sleeps.removeWaking(waking))
+        app.sleeps.save(removed.joined.copy(notes = "Added later"))
         val changed = stored()
-        assertEquals(false, app.sleeps.putBackWaking(waking, joined))
+        assertEquals(false, app.sleeps.putBackWaking(removed))
         assertEquals(changed, stored())
         assertNull("the waking is gone", app.sleeps.removeWaking(waking))
         assertEquals(changed, stored())
@@ -289,6 +289,13 @@ class WakingTest {
         // Asleep since 1:35, after a stop at 1:10. These are the same calls the buttons and the notification make.
         save(at(1, "20:30"), at(0, "01:10"))
         val running = (app.sleeps.save(Sleep("late", at(0, "01:35"), zone, type = SleepType.NIGHT)) as SaveResult.Saved).sleep
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openLastNight()
+            wait("1 waking, 25 min awake")
+            compose.onAllNodesWithContentDescription("Night sleep, 1:35 AM to now", substring = true).onFirst().performScrollTo().performClick()
+            wait("Baby is awake")
+            assertEquals("a running sleep opens its timer", false, shows("Add a waking"))
+        }
         app.sleeps.stop(running.id)
         shadowOf(Looper.getMainLooper()).idle()
         assertNotNull(stored().last().endMs)
@@ -297,5 +304,23 @@ class WakingTest {
             wait("1 waking, 25 min awake")
         }
         Unit
+    }
+
+    @Test
+    fun `a short waking leaves room to tap the sleep that just began after it`() {
+        save(at(1, "20:30"), at(0, "06:50"))
+        runBlocking { app.sleeps.save(Sleep("late", at(0, "06:55"), zone, type = SleepType.NIGHT)) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            // Until the wake-up is logged, the page turns at 6 AM, so both sides of this are on today's.
+            wait("Calendar")
+            compose.onNodeWithText("Calendar").performClick()
+            wait("Awake 5 minutes")
+            val before = compose.onNodeWithContentDescription("Night sleep, 8:30 PM", substring = true).fetchSemanticsNode()
+            val waking = compose.onNodeWithContentDescription("Awake 5 minutes", substring = true).fetchSemanticsNode()
+            val minute = before.size.height / 50f
+            val covered = waking.positionInRoot.y + waking.size.height - (before.positionInRoot.y + 55 * minute)
+            // About 15 minutes so far. A third of that at most.
+            assertTrue("covers ${covered / minute} minutes", covered / minute in 0f..6f)
+        }
     }
 }

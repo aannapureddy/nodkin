@@ -13,6 +13,8 @@ import app.nodkin.core.sleep.Waking
 import app.nodkin.data.Baby
 import app.nodkin.data.ClockFormat
 import app.nodkin.data.Prediction
+import app.nodkin.data.MoveResult
+import app.nodkin.data.RemovedWaking
 import app.nodkin.data.SaveResult
 import app.nodkin.data.toEntity
 import app.nodkin.data.toModel
@@ -88,17 +90,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         state.copy(feeds = feeds)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Answers false if the times don't fit inside the night. */
-    fun moveWaking(waking: Waking, to: Gap, onResult: (Boolean) -> Unit) {
-        viewModelScope.launch { onResult(nodkin.sleeps.moveWaking(waking, to.from, to.to) is SaveResult.Saved) }
+    fun moveWaking(waking: Waking, to: Gap, onResult: (MoveResult) -> Unit) {
+        viewModelScope.launch { onResult(nodkin.sleeps.moveWaking(waking, to.from, to.to)) }
     }
 
-    /** Answers with the joined sleep, or null if the night has changed since it was shown. */
-    fun removeWaking(waking: Waking, onResult: suspend (Sleep?) -> Unit) {
+    /** Answers with what Undo needs, or null if the night has changed since it was shown. */
+    fun removeWaking(waking: Waking, onResult: (RemovedWaking?) -> Unit) {
         viewModelScope.launch { onResult(nodkin.sleeps.removeWaking(waking)) }
     }
 
-    suspend fun putBackWaking(waking: Waking, joined: Sleep): Boolean = nodkin.sleeps.putBackWaking(waking, joined)
+    suspend fun putBackWaking(removed: RemovedWaking): Boolean = nodkin.sleeps.putBackWaking(removed)
 
     fun saveBaby(baby: Baby) {
         viewModelScope.launch {
