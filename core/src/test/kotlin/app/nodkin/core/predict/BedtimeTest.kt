@@ -130,6 +130,15 @@ class BedtimeTest {
         assertNull("with a short waking", bedtime(sleep("10T19:00", "10T20:10"), sleep("10T20:25", "10T21:15")))
         assertNull("asleep again", bedtime(sleep("10T18:00", "10T20:00"), sleep("10T20:10", null)))
         val late = baby.copy(usualBedtime = LocalTime.of(1, 30))
+        for (nap in listOf("17:45" to "19:50", "17:30" to "19:35")) {
+            val from = at("10T${nap.second}").plusSeconds(900)
+            val night = Sleep("night", from, zone, at("11T01:00"), zone, SleepType.guess(from, zone, null))
+            assertTrue("straight after a nap from ${nap.first}", outlook(sleep("10T${nap.first}", "10T${nap.second}"), night) is Outlook.NightWaking)
+        }
+        assertTrue(outlook(sleep("10T17:00", "10T18:10"), sleep("10T18:25", "11T00:30")) is Outlook.NightWaking)
+        assertTrue(outlook(sleep("10T17:30", "10T19:35"), sleep("10T19:50", "10T22:20"), of = late) is Outlook.NightWaking)
+        assertTrue("from just before 6 PM", outlook(sleep("10T17:45", "11T00:30")) is Outlook.NightWaking)
+        assertEquals("only what comes after 6 PM counts", at("10T21:30"), bedtime(sleep("10T17:00", "10T19:59")))
         assertTrue(outlook(sleep("10T19:50", "10T22:20"), of = late) is Outlook.NightWaking)
         val nine = baby.copy(usualBedtime = LocalTime.of(21, 0))
         assertTrue(outlook(sleep("10T19:00", "10T23:00"), of = nine) is Outlook.NightWaking)
@@ -154,7 +163,9 @@ class BedtimeTest {
             val sleeps = nights + napUntil(woke)
             val plan = DayPlanner(baby, config).restOfDay(sleeps, at("11T09:00")).map { it.at }
             assertEquals(woke, listOf("09:00", "11:20", "13:40", "16:00", "18:20").map { at("11T$it") }, plan)
-            assertEquals("not that same night", emptyList<PlannedNap>(), DayPlanner(baby, config).restOfDay(sleeps, at("11T03:00")))
+            for (night in listOf("03:00", "05:59")) assertEquals("not that same night", emptyList<PlannedNap>(), DayPlanner(baby, config).restOfDay(sleeps, at("11T$night")))
+            val late = DayPlanner(baby.copy(usualBedtime = LocalTime.of(23, 0)), config).restOfDay(sleeps, at("11T09:00"))
+            assertEquals("up to the next bedtime", at("11T20:40"), late.last().at)
         }
     }
 

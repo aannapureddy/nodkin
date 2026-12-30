@@ -100,6 +100,14 @@ class WholeAppTest {
             wait("Baby is awake")
             assertEquals("7:30 PM has passed", 0, compose.onAllNodesWithText("Bedtime", substring = true).fetchSemanticsNodes().size)
         }
+        runBlocking { app.sleeps.delete("late") }
+        // Awake since 3 PM as far as it knows, and the night wasn't logged.
+        makeIt("23:40").let { runBlocking { app.sleeps.save(Sleep("nap", now.minusSeconds(34_800), it, now.minusSeconds(31_200), it)) } }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("Awake since 3:00 PM")
+            compose.waitForIdle()
+            assertEquals("4 hours after bedtime", 0, compose.onAllNodesWithText("Bedtime", substring = true).fetchSemanticsNodes().size)
+        }
     }
 
     @Test

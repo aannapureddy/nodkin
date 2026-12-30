@@ -21,6 +21,8 @@ class DayPlanner(private val baby: BabyFacts, private val config: PredictionConf
         // After a night that wasn't logged, the bedtime to stop at is the next one.
         val missed = shown?.isOver(now) == true
         val bedtime = if (missed) predictor.usualBedtime(Evenings.of(now, zone), zone, evenings)?.at else shown?.at
+        // Until the morning there is nothing to plan.
+        if (missed && now.atZone(zone).toLocalTime() < config.dayStarts) return emptyList()
         val length = usualLength(sleeps, now)
         val planned = mutableListOf<PlannedNap>()
         var next = if (outlook is Outlook.Bedtime && missed) now else (outlook as? Outlook.Nap)?.at

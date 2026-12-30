@@ -24,7 +24,7 @@ data class BedtimeEstimate(
     companion object {
         /** The range, and how far a wake-up can move the estimate from the usual bedtime. */
         val EitherSide: Duration = Duration.ofMinutes(30)
-        private val Lasts = Duration.ofHours(6)
+        private val Lasts = Duration.ofHours(4)
     }
 }
 
@@ -56,12 +56,17 @@ class Evenings(sleeps: List<Sleep>) {
 
     /**
      * Whether the night of this [evening] has begun by the end of [last]: with an hour of sleep around
-     * [bedtime] or after it, or with what will count as its bedtime from tomorrow on.
+     * [bedtime] or after it, or with two hours asleep since 6 PM. Those may follow straight on from a late nap.
      */
     fun nightBegan(last: Sleep, evening: LocalDate, bedtime: Instant): Boolean {
         val tonight = sleeps.filter { it.start >= bedtime.minus(Duration.ofDays(1)) && it.start < last.start } + last
         return tonight.any { it.start >= bedtime.minus(Near) && clockLength(it.start, it.end ?: it.start) >= ShortestNight } ||
-            joined(tonight).any { isNight(it) && of(it.first().start, it.first().startZone) == evening }
+            joined(tonight).any { block -> block.fold(Duration.ZERO) { sum, sleep -> sum + asleepSince(evening, sleep) } >= NightAsleep }
+    }
+
+    private fun asleepSince(evening: LocalDate, sleep: Sleep): Duration {
+        val from = maxOf(sleep.start, evening.atTime(STARTS).atZone(sleep.startZone).toInstant())
+        return clockLength(from, maxOf(from, sleep.end ?: from))
     }
 
     /** Sleeps less than 20 minutes apart are one. One still going on has no length yet. */
