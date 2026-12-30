@@ -115,10 +115,11 @@ fun BoxScope.FeedLane(day: DayPage, feeds: List<Feed>, now: Instant, onOpen: (Fe
     }
 }
 
-/** "L 14, R 9", "L 11" or "90 ml". */
+/** "L 14, R 9", "L 11", "R" when only the side is known, or "90 ml". */
 @Composable
 private fun shortText(feed: Feed, now: Instant, words: TimeText): String {
     if (feed.kind == FeedKind.BOTTLE) return feed.amount?.let(words::amount) ?: stringResource(R.string.bottle)
+    if (feed.hasNoMinutes && feed.lastSide != null) return stringResource(if (feed.lastSide == Side.LEFT) R.string.lane_only_left else R.string.lane_only_right)
     val sides = usedSides(feed, now).map { side ->
         val minutes = feed.time(side, now).toMinutes()
         val shown = if (minutes == 0L) stringResource(R.string.lane_under_a_minute) else minutes.toString()
@@ -133,7 +134,16 @@ private fun fullText(feed: Feed, now: Instant, words: TimeText, spoken: Boolean)
     val parts = if (feed.kind == FeedKind.BOTTLE) {
         listOf(feed.amount?.let { stringResource(R.string.bottle_amount, words.amount(it)) } ?: stringResource(R.string.bottle_no_amount))
     } else {
-        usedSides(feed, now).map { stringResource(R.string.lane_side_length, words.side(it), feed.time(it, now).let(if (spoken) words::spokenFeedLength else words::feedLength)) }
+        usedSides(feed, now).map { side ->
+            val length = feed.time(side, now)
+            val shown = if (spoken) words.spokenFeedLength(length) else words.feedLength(length)
+            when {
+                feed.hasNoMinutes -> stringResource(R.string.side_and_length, words.sideName(side), stringResource(R.string.time_not_recorded))
+                // "Left, under 1 minute" reads better aloud than "left under 1 minute".
+                length < Duration.ofMinutes(1) -> stringResource(R.string.side_and_length, words.sideName(side), shown)
+                else -> stringResource(R.string.lane_side_length, words.side(side), shown)
+            }
+        }
             .ifEmpty { listOf(stringResource(R.string.side_not_recorded)) }
     }
     return (listOf(words.time(feed.start.atZone(feed.zone).toLocalTime())) + parts).joinToString()

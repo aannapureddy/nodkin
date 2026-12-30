@@ -50,10 +50,13 @@ data class BackupFile(
         const val APP = "nodkin"
 
         /** The newest format this version reads. */
-        const val FORMAT = 3
+        const val FORMAT = 4
 
-        /** Before a sleep could count as something else in estimates. */
-        const val ONE_LABEL = 2
+        /** A sleep can count as something else in estimates. Before feeds could have no minutes. */
+        const val TWO_LABELS = 3
+
+        /** Feeds, all with minutes. Before a sleep could count as something else in estimates. */
+        const val WITH_FEEDS = 2
 
         /** Before feeds. Still written when there are none, so older versions can open the file. */
         const val WITHOUT_FEEDS = 1
@@ -129,6 +132,8 @@ data class BackupFeed(
     val importId: String? = null,
     val running: List<SavedSpan> = emptyList(),
     val confirmed: String? = null,
+    /** False when only the side is known. The minutes stay 0, not null, or older versions couldn't even read the format number. */
+    val timeRecorded: Boolean = true,
 )
 
 @Serializable
@@ -192,9 +197,10 @@ class BackupRepository(
         return BackupFile(
             app = BackupFile.APP,
             format = when {
-                (sleeps + imports.flatMap { it.replaced }).any { it.clockType != null } -> BackupFile.FORMAT
+                feeds.any { !it.timeRecorded } -> BackupFile.FORMAT
+                (sleeps + imports.flatMap { it.replaced }).any { it.clockType != null } -> BackupFile.TWO_LABELS
                 feeds.isEmpty() -> BackupFile.WITHOUT_FEEDS
-                else -> BackupFile.ONE_LABEL
+                else -> BackupFile.WITH_FEEDS
             },
             exportedAt = clock.instant().toString(),
             baby = baby?.let {
@@ -400,6 +406,7 @@ private fun Feed.toBackup() = BackupFeed(
     importId = importId,
     running = spans.map { it.toSaved() },
     confirmed = confirmedAt?.toString(),
+    timeRecorded = timeRecorded,
 )
 
 /** Throws if any value makes no sense, which [BackupRepository.check] reports as damage. */
@@ -423,6 +430,7 @@ private fun BackupFeed.toModel(): Feed {
         importId = importId,
         spans = running.map { it.toModel() },
         confirmedAt = confirmed?.let(Instant::parse),
+        timeRecorded = timeRecorded || leftSeconds > 0 || rightSeconds > 0 || running.isNotEmpty(),
     )
 }
 

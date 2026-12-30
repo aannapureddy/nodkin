@@ -11,6 +11,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.8.0 | Seven-day feed report | Done |
 | 0.9.0 | Calendar days start at the morning wake-up | Done |
 | 0.10.0 | Naps and night sleep shown separately; night starts around the usual bedtime | Done |
+| 0.11.0 | A past feed can be saved with only a side | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## How calendar days work
@@ -46,4 +47,5 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - `FeedRepository` is the only way to change feeds. It refreshes the feed notification and nothing else.
 - An imported feed that used both sides has no last side, because the file doesn't say.
 - Importing a file again adds only what is missing, even after edits. A feed logged in both apps keeps Nodkin's version: breast feeds that overlap, or bottles within 5 minutes.
-- A backup with feeds is marked format 2. Older versions refuse it rather than drop the feeds. Older backups still open.
+- A past feed needs a side or minutes, not both. Without minutes they are stored as empty, never zero, and the feed is a moment: it can't overlap another. It counts as a feed and a side, and reports note how many had no minutes.
+- A backup with feeds is marked format 2, 3 if a usual bedtime changed a sleep's label, or 4 if a feed has no minutes. Older versions refuse what they can't read rather than change it. Older backups still open.

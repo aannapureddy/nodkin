@@ -58,6 +58,8 @@ class FeedImportTest {
         val morning = feeds.first { it.start == at("2026-12-07T06:10") }
         assertEquals(listOf(SideRow.OrderNotRecorded(both), SideRow.Known(morning, Side.RIGHT, min(10))), LastSides.of(feeds, 3, now))
         val zero = feeds.first()
+        val noSide = feeds.first { it.start == at("2026-12-07T03:00") }
+        assertEquals("only minutes in the file count as recorded", listOf(false, true, true), listOf(noSide, zero, morning).map { it.timeRecorded })
         assertEquals("a side with no minutes still counts", listOf(SideRow.Known(zero, Side.RIGHT, min(0))), LastSides.sides(zero, now))
     }
 
@@ -85,6 +87,13 @@ class FeedImportTest {
         val first = preview("$milk\n$formula\n$milk")
         assertEquals(2 to 1, first.feeds.size to first.duplicates)
         assertEquals(1 to 1, preview("$milk\n$formula", first.feeds.take(1)).let { it.feeds.size to it.duplicates })
+    }
+
+    @Test
+    fun `a side remembered during a feed in the file is the same feed`() {
+        val sideOnly = FeedRules.typed("mine", at("2026-12-07T09:07"), zone, min(0), min(0), Side.RIGHT, now)
+        val preview = preview(rows, listOf(sideOnly))
+        assertEquals(listOf(at("2026-12-07T09:00")), preview.alreadyLogged.map { it.start })
     }
 
     @Test

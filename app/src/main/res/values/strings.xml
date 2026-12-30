@@ -110,6 +110,8 @@
     <string name="lane_right">R %1$s</string>
     <string name="lane_under_a_minute">&lt;1</string>
     <string name="lane_no_side">No side</string>
+    <string name="lane_only_left">L</string>
+    <string name="lane_only_right">R</string>
     <plurals name="feeds_together">
         <item quantity="one">%1$d feed</item>
         <item quantity="other">%1$d feeds</item>
@@ -292,6 +294,7 @@
     <string name="side_this_feed_spoken">%1$s, %2$s, in this feed.</string>
     <string name="both_sides">Left %1$d, right %2$d min</string>
     <string name="both_sides_spoken">Left %1$s, right %2$s. Order not recorded. Feed started %3$s.</string>
+    <string name="time_not_recorded">time not recorded</string>
     <string name="order_not_recorded">Order not recorded</string>
     <string name="side_not_recorded">Side not recorded</string>
     <string name="side_not_recorded_spoken">Side not recorded. Feed started %1$s.</string>
@@ -375,7 +378,7 @@
     <string name="save_feed">Save feed</string>
     <string name="delete_feed">Delete feed</string>
     <string name="feed_overlaps">This overlaps the feed at %1$s. Change the start or the minutes.</string>
-    <string name="feed_no_minutes">Add minutes for at least one side.</string>
+    <string name="feed_no_side_or_minutes">Choose a side or add minutes.</string>
     <string name="feed_future">This feed ends in the future. Change the start or the minutes.</string>
     <string name="feeds_on_home">Show feeds on Home</string>
     <string name="bottle_units">Bottle units</string>
@@ -448,6 +451,14 @@
     <string name="nothing_logged">Nothing logged</string>
     <string name="feed_report_note">Only what you logged. A feed counts on the day it started.</string>
     <string name="feed_report_today">%1$s is so far today.</string>
+    <plurals name="feed_report_no_minutes">
+        <item quantity="one">%1$d feed without minutes.</item>
+        <item quantity="other">%1$d feeds without minutes.</item>
+    </plurals>
+    <plurals name="without_minutes">
+        <item quantity="one">%1$d without minutes</item>
+        <item quantity="other">%1$d without minutes</item>
+    </plurals>
     <plurals name="feed_report_missing">
         <item quantity="one">%1$d bottle has no amount, so it isn\'t in the bottle total.</item>
         <item quantity="other">%1$d bottles have no amount, so they aren\'t in the bottle totals.</item>

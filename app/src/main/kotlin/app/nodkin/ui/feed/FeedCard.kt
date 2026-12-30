@@ -138,7 +138,10 @@ private fun Running(feed: Feed, feeds: FeedsState, now: Instant, actions: FeedAc
         48.sp,
         Modifier.clickable(role = Role.Button) { actions.onOpen(feed) }.heightIn(min = 56.dp),
     )
-    val before = LastSides.of(feeds.recent, 3, now).drop(1)
+    // The side being timed is shown above. It isn't always the newest: a feed with only a side can start after it.
+    val rows = LastSides.of(feeds.recent, 3, now)
+    val timed = rows.indexOfFirst { it.feed.id == feed.id }
+    val before = rows.filterIndexed { index, _ -> index != timed }
     if (before.isNotEmpty()) HorizontalDivider(Modifier.padding(top = 8.dp), color = NodkinColors.Line)
     before.forEachIndexed { index, row -> SideLine(row, before.getOrNull(index - 1), false, now, actions) }
     Spacer(Modifier.height(12.dp))
@@ -164,13 +167,13 @@ private fun SideLine(row: SideRow, above: SideRow?, first: Boolean, now: Instant
     val ago = words.ago(feed.start, feed.zone, now)
     val spokenAgo = words.spokenAgo(feed.start, feed.zone, now)
     val what = when (row) {
-        is SideRow.Known -> stringResource(R.string.side_and_length, words.sideName(row.side), words.feedLength(row.length))
+        is SideRow.Known -> stringResource(R.string.side_and_length, words.sideName(row.side), row.length?.let(words::feedLength) ?: stringResource(R.string.time_not_recorded))
         is SideRow.OrderNotRecorded -> stringResource(R.string.both_sides, feed.left.toMinutes().toInt(), feed.right.toMinutes().toInt())
         is SideRow.SideNotRecorded -> stringResource(R.string.side_not_recorded)
     }
     val spoken = when (row) {
         is SideRow.Known -> {
-            val length = words.spokenFeedLength(row.length)
+            val length = row.length?.let(words::spokenFeedLength) ?: stringResource(R.string.time_not_recorded)
             when {
                 feed.isRunning -> stringResource(R.string.side_this_feed_spoken, words.sideName(row.side), length)
                 first -> stringResource(R.string.last_side_spoken, words.side(row.side), length, spokenAgo)

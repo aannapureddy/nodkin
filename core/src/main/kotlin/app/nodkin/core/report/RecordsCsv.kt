@@ -46,16 +46,18 @@ object RecordsCsv {
     private fun Feed.cells(): List<String> {
         val breast = kind == FeedKind.BREAST
         fun minutes(side: Side, length: Duration) =
-            if (!isRunning && breast && (!length.isZero || lastSide == side)) length.toMinutes().toString() else ""
+            if (!isRunning && breast && !hasNoMinutes && (!length.isZero || lastSide == side)) length.toMinutes().toString() else ""
         val left = minutes(Side.LEFT, left)
         val right = minutes(Side.RIGHT, right)
+        // When only the start is known, the end is left empty too.
+        val known = end?.takeUnless { hasNoMinutes && isMoment }
         return listOf(
             if (breast) "Breast feed" else "Bottle",
             local(start, zone),
-            end?.let { local(it, zone) }.orEmpty(),
+            known?.let { local(it, zone) }.orEmpty(),
             if (left.isEmpty() && right.isEmpty()) "" else (this.left + this.right).toMinutes().toString(),
             zone.id,
-            if (end == null) "" else zone.id,
+            if (known == null) "" else zone.id,
             "",
             "",
             notes,

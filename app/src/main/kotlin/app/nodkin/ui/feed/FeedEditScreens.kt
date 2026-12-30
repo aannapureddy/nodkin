@@ -338,7 +338,7 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
 private fun Problem(problem: FeedProblem) {
     val words = LocalTimeText.current
     val text = when (problem) {
-        FeedProblem.NoMinutes -> stringResource(R.string.feed_no_minutes)
+        FeedProblem.NoSideOrMinutes -> stringResource(R.string.feed_no_side_or_minutes)
         FeedProblem.NoAmount -> stringResource(R.string.amount_zero)
         FeedProblem.InTheFuture -> stringResource(R.string.feed_future)
         is FeedProblem.Overlaps -> stringResource(R.string.feed_overlaps, words.time(problem.other.start.atZone(problem.other.zone).toLocalTime()))

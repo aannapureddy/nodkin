@@ -31,8 +31,9 @@ data class FeedEntity(
     val startMs: Long,
     val zone: String,
     val endMs: Long?,
-    val leftSeconds: Long,
-    val rightSeconds: Long,
+    /** Both null when only the side is known. */
+    val leftSeconds: Long?,
+    val rightSeconds: Long?,
     val lastSide: Side?,
     /** In [unit], as the parent entered it. */
     val amount: Double?,
@@ -109,8 +110,8 @@ fun FeedEntity.toModel() = Feed(
     start = Instant.ofEpochMilli(startMs),
     zone = ZoneId.of(zone),
     end = endMs?.let(Instant::ofEpochMilli),
-    left = Duration.ofSeconds(leftSeconds),
-    right = Duration.ofSeconds(rightSeconds),
+    left = Duration.ofSeconds(leftSeconds ?: 0),
+    right = Duration.ofSeconds(rightSeconds ?: 0),
     lastSide = lastSide,
     amount = if (amount != null && unit != null) Amount(amount, unit) else null,
     contents = contents,
@@ -121,6 +122,7 @@ fun FeedEntity.toModel() = Feed(
     importId = importId,
     spans = spans?.let { text -> Json.decodeFromString(spanList, text).map { it.toModel() } }.orEmpty(),
     confirmedAt = confirmedMs?.let(Instant::ofEpochMilli),
+    timeRecorded = leftSeconds != null || rightSeconds != null,
 )
 
 fun Feed.toEntity() = FeedEntity(
@@ -129,8 +131,8 @@ fun Feed.toEntity() = FeedEntity(
     startMs = start.toEpochMilli(),
     zone = zone.id,
     endMs = end?.toEpochMilli(),
-    leftSeconds = left.seconds,
-    rightSeconds = right.seconds,
+    leftSeconds = left.seconds.takeIf { timeRecorded },
+    rightSeconds = right.seconds.takeIf { timeRecorded },
     lastSide = lastSide,
     amount = amount?.value,
     unit = amount?.unit,
