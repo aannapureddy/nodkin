@@ -86,7 +86,8 @@ object FeedRules {
             left = left,
             right = right,
             lastSide = lastSide(left, right, lastSide),
-            timeRecorded = if (after.isZero && before.isZero) feed.timeRecorded else !after.isZero,
+            // An old import with no side has zeros that nobody measured, so giving it a side can't make them real.
+            timeRecorded = if (after.isZero && before.isZero) !feed.hasNoMinutes else !after.isZero,
         )
     }
 
