@@ -82,6 +82,8 @@ class FeedRulesTest {
         assertEquals("an import without an end", listOf(noEnd, right), LastSides.of(listOf(right, noEnd), 3, now).map { it.feed })
         val running = FeedTimer.start("r", Side.LEFT, at("13:20"), zone)
         assertEquals("running", listOf(running, left, right), LastSides.of(listOf(left, right, running), 3, now).map { it.feed })
+        val paused = FeedTimer.pause(running, at("13:22"))
+        assertEquals("paused before the others ended", listOf(paused, left, right), LastSides.of(listOf(left, right, paused), 3, now).map { it.feed })
         val sameEnd = breast("13:50", 10, 0)
         assertEquals("a tie goes to the later start", listOf(sameEnd, left), LastSides.of(listOf(left, sameEnd), 3, now).map { it.feed })
     }
