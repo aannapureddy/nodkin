@@ -58,6 +58,8 @@ class FeedImportTest {
         val morning = feeds.first { it.start == at("2026-12-07T06:10") }
         assertEquals(listOf(SideRow.OrderNotRecorded(both), SideRow.Known(morning, Side.RIGHT, min(10))), LastSides.of(feeds, 3, now))
         val zero = feeds.first()
+        val noSide = feeds.first { it.start == at("2026-12-07T03:00") }
+        assertEquals("only minutes in the file count as recorded", listOf(false, true, true), listOf(noSide, zero, morning).map { it.timeRecorded })
         assertEquals("a side with no minutes still counts", listOf(SideRow.Known(zero, Side.RIGHT, min(0))), LastSides.sides(zero, now))
     }
 

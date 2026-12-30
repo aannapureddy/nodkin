@@ -227,7 +227,8 @@ class BackupTest {
         db.feeds().put(sideOnly.toEntity())
         assertEquals(null to null, db.feeds().all().single().let { it.leftSeconds to it.rightSeconds })
         val text = backups.export()
-        assertTrue("\"format\": 4," in text && "\"rightSeconds\": null" in text)
+        // Older versions read every field before the format number, and can't read null here.
+        listOf("\"format\": 4,", "\"leftSeconds\": 0,", "\"rightSeconds\": 0,", "\"timeRecorded\": false").forEach { assertTrue(it, it in text) }
         backups.deleteEverything()
         backups.restore((backups.check(text) as BackupCheck.Good).backup)
         assertEquals(listOf(sideOnly), savedFeeds())

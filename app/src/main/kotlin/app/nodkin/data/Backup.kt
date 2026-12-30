@@ -120,9 +120,8 @@ data class BackupFeed(
     val start: String,
     val zone: String,
     val end: String? = null,
-    /** Both null when only the side is known. */
-    val leftSeconds: Long? = 0,
-    val rightSeconds: Long? = 0,
+    val leftSeconds: Long = 0,
+    val rightSeconds: Long = 0,
     val lastSide: String? = null,
     val amount: Double? = null,
     val unit: String? = null,
@@ -134,6 +133,8 @@ data class BackupFeed(
     val importId: String? = null,
     val running: List<SavedSpan> = emptyList(),
     val confirmed: String? = null,
+    /** False when only the side is known. The minutes stay 0, not null, or older versions couldn't even read the format number. */
+    val timeRecorded: Boolean = true,
 )
 
 @Serializable
@@ -197,7 +198,7 @@ class BackupRepository(
         return BackupFile(
             app = BackupFile.APP,
             format = when {
-                feeds.any { it.leftSeconds == null || it.rightSeconds == null } -> BackupFile.FORMAT
+                feeds.any { !it.timeRecorded } -> BackupFile.FORMAT
                 (sleeps + imports.flatMap { it.replaced }).any { it.clockType != null } -> BackupFile.TWO_LABELS
                 feeds.isEmpty() -> BackupFile.WITHOUT_FEEDS
                 else -> BackupFile.WITH_FEEDS
@@ -393,8 +394,8 @@ private fun Feed.toBackup() = BackupFeed(
     start = start.toString(),
     zone = zone.id,
     end = end?.toString(),
-    leftSeconds = left.seconds.takeIf { timeRecorded },
-    rightSeconds = right.seconds.takeIf { timeRecorded },
+    leftSeconds = left.seconds,
+    rightSeconds = right.seconds,
     lastSide = lastSide?.name,
     amount = amount?.value,
     unit = amount?.unit?.name,
@@ -406,6 +407,7 @@ private fun Feed.toBackup() = BackupFeed(
     importId = importId,
     running = spans.map { it.toSaved() },
     confirmed = confirmedAt?.toString(),
+    timeRecorded = timeRecorded,
 )
 
 /** Throws if any value makes no sense, which [BackupRepository.check] reports as damage. */
@@ -417,8 +419,8 @@ private fun BackupFeed.toModel(): Feed {
         start = Instant.parse(start),
         zone = ZoneId.of(zone),
         end = end?.let(Instant::parse),
-        left = Duration.ofSeconds(leftSeconds ?: 0),
-        right = Duration.ofSeconds(rightSeconds ?: 0),
+        left = Duration.ofSeconds(leftSeconds),
+        right = Duration.ofSeconds(rightSeconds),
         lastSide = lastSide?.let(Side::valueOf),
         amount = if (amount != null && unit != null) Amount(amount, VolumeUnit.valueOf(unit)) else null,
         contents = contents?.let(Contents::valueOf),
@@ -429,7 +431,7 @@ private fun BackupFeed.toModel(): Feed {
         importId = importId,
         spans = running.map { it.toModel() },
         confirmedAt = confirmed?.let(Instant::parse),
-        timeRecorded = leftSeconds != null || rightSeconds != null,
+        timeRecorded = timeRecorded || leftSeconds > 0 || rightSeconds > 0 || running.isNotEmpty(),
     )
 }
 
