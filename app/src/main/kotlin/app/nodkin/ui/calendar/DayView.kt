@@ -148,7 +148,7 @@ fun DayView(
                 Hours(day)
                 gaps.forEach { gap -> GapArea(day, gap, end, onAdd) }
                 planned.forEachIndexed { index, nap -> PlannedNapBlock(day, nap, end, isNext = index == 0) }
-                if (isToday && filter.nights) prediction?.bedtime?.takeUnless { it.isOver(now) }?.let { PlannedBedtime(day, it, minute, end) }
+                if (isToday && filter.nights) prediction?.bedtime(now)?.let { PlannedBedtime(day, it, minute, end) }
                 // Before the current time, which covers it when they are close.
                 day.midnight?.let { NewDate(day, it) }
                 // Behind the sleeps, so it never crosses the text of one that is running.

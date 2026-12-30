@@ -1,7 +1,6 @@
 package app.nodkin.core.predict
 
 import app.nodkin.core.sleep.Sleep
-import app.nodkin.core.sleep.SleepType
 import app.nodkin.core.sleep.clockLength
 import java.time.Duration
 import java.time.Instant
@@ -35,12 +34,16 @@ class Evenings(sleeps: List<Sleep>) {
 
     /** When each night began, by the clock where the baby slept. */
     private val bedtimes: Map<LocalDate, LocalTime> = buildMap {
-        for (block in joined()) {
-            val asleep = block.fold(Duration.ZERO) { sum, sleep -> sum + clockLength(sleep.start, sleep.end ?: sleep.start) }
-            val start = block.first().start.atZone(block.first().startZone)
-            val time = start.toLocalTime()
-            if (asleep >= NightAsleep && (time >= STARTS || time < ENDS)) putIfAbsent(of(start.toInstant(), start.zone), time)
+        for (block in joined(this@Evenings.sleeps)) {
+            if (isNight(block)) block.first().let { putIfAbsent(of(it.start, it.startZone), it.start.atZone(it.startZone).toLocalTime()) }
         }
+    }
+
+    /** Two hours of sleep that began in an evening, whatever it was labeled. */
+    private fun isNight(block: List<Sleep>): Boolean {
+        val asleep = block.fold(Duration.ZERO) { sum, sleep -> sum + clockLength(sleep.start, sleep.end ?: sleep.start) }
+        val time = block.first().start.atZone(block.first().startZone).toLocalTime()
+        return asleep >= NightAsleep && (time >= STARTS || time < ENDS)
     }
 
     /** The median bedtime of the 14 days before [evening], or null when fewer than 3 nights are known. */
@@ -52,20 +55,17 @@ class Evenings(sleeps: List<Sleep>) {
     }
 
     /**
-     * Whether the night has begun by the end of [last]: with an hour of sleep around [bedtime] or after
-     * it, or with two hours of night sleep earlier that evening.
+     * Whether the night of this [evening] has begun by the end of [last]: with an hour of sleep around
+     * [bedtime] or after it, or with what will count as its bedtime from tomorrow on.
      */
-    fun nightBegan(last: Sleep, bedtime: Instant): Boolean {
-        val afternoon = bedtime.minus(Duration.ofHours(12))
-        return (sleeps.filter { it.start < last.start } + last).any { sleep ->
-            val length = clockLength(sleep.start, sleep.end ?: sleep.start)
-            sleep.start >= bedtime.minus(Near) && length >= ShortestNight ||
-                sleep.start >= afternoon && sleep.typeForEstimates == SleepType.NIGHT && length >= NightAsleep
-        }
+    fun nightBegan(last: Sleep, evening: LocalDate, bedtime: Instant): Boolean {
+        val tonight = sleeps.filter { it.start >= bedtime.minus(Duration.ofDays(1)) && it.start < last.start } + last
+        return tonight.any { it.start >= bedtime.minus(Near) && clockLength(it.start, it.end ?: it.start) >= ShortestNight } ||
+            joined(tonight).any { isNight(it) && of(it.first().start, it.first().startZone) == evening }
     }
 
     /** Sleeps less than 20 minutes apart are one. One still going on has no length yet. */
-    private fun joined(): List<List<Sleep>> {
+    private fun joined(sleeps: List<Sleep>): List<List<Sleep>> {
         val blocks = mutableListOf<MutableList<Sleep>>()
         for (sleep in sleeps) {
             val before = blocks.lastOrNull()?.last()?.end

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -60,7 +61,7 @@ class BedtimeTest {
     private fun showHome(prediction: Prediction) = compose.setContent {
         NodkinTheme {
             CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
-                Column { NextNap(prediction.outlook, prediction.bedtime, AlertSettings(), now.value, {}, {}) }
+                Column { NextNap(prediction.outlook, prediction.bedtime(now.value), AlertSettings(), now.value, {}, {}) }
             }
         }
     }
@@ -102,7 +103,7 @@ class BedtimeTest {
                     if (day.value) {
                         Box(Modifier.height(560.dp)) { DayView(pages.page(pages.today), true, nights + last, null, prediction, now.value, {}, {}, {}) }
                     } else {
-                        Column { NextNap(prediction.outlook, prediction.bedtime, AlertSettings(), now.value, {}, {}) }
+                        Column { NextNap(prediction.outlook, prediction.bedtime(now.value), AlertSettings(), now.value, {}, {}) }
                     }
                 }
             }
@@ -115,6 +116,48 @@ class BedtimeTest {
         assertEquals(0, shown())
         day.value = false
         assertEquals(0, shown())
+    }
+
+    @Test
+    fun `a sleep that runs past it takes it off the calendar too`() {
+        val asleep = sleep("10T19:50", null)
+        val prediction = prediction(asleep)
+        now.value = at("10T22:30")
+        val pages = CalendarPages(nights + asleep, zone, null, now.value)
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    Box(Modifier.height(560.dp)) { DayView(pages.page(pages.today), true, nights + asleep, null, prediction, now.value, {}, {}, {}) }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Bedtime around 10:00 PM").assertExists()
+        now.value = at("10T22:31")
+        assertNull(prediction.bedtime(now.value))
+        assertEquals(0, compose.onAllNodesWithText("edtime", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `once passed, the calendar puts it at the present, and only today`() {
+        val nap = sleep("10T19:40", "10T20:25")
+        val prediction = prediction(nap)
+        now.value = at("10T22:10")
+        val isToday = mutableStateOf(true)
+        val pages = CalendarPages(nights + nap, zone, null, now.value)
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    Box(Modifier.height(560.dp)) { DayView(pages.page(pages.today), isToday.value, nights + nap, null, prediction, now.value, {}, {}, {}) }
+                }
+            }
+        }
+        val before = compose.onNodeWithContentDescription("Bedtime around 9:45 PM").getUnclippedBoundsInRoot().top
+        now.value = at("10T23:10")
+        val after = compose.onNodeWithContentDescription("Bedtime, any time now").getUnclippedBoundsInRoot().top
+        // 72 dp an hour, from 10:10 to 11:10 PM.
+        assertEquals(72f, (after - before).value, 1f)
+        isToday.value = false
+        assertEquals(0, compose.onAllNodesWithText("edtime", substring = true).fetchSemanticsNodes().size)
     }
 
     @Test
