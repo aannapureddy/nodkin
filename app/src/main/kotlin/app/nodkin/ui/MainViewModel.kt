@@ -7,7 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.nodkin.core.alert.AlertSettings
+import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.sleep.Waking
 import app.nodkin.data.Baby
 import app.nodkin.data.ClockFormat
 import app.nodkin.data.Prediction
@@ -85,6 +87,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ) { state, feeds ->
         state.copy(feeds = feeds)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Answers false if the times don't fit inside the night. */
+    fun moveWaking(waking: Waking, to: Gap, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch { onResult(nodkin.sleeps.moveWaking(waking, to.from, to.to) is SaveResult.Saved) }
+    }
+
+    /** Answers with the joined sleep, or null if the night has changed since it was shown. */
+    fun removeWaking(waking: Waking, onResult: suspend (Sleep?) -> Unit) {
+        viewModelScope.launch { onResult(nodkin.sleeps.removeWaking(waking)) }
+    }
+
+    suspend fun putBackWaking(waking: Waking, joined: Sleep): Boolean = nodkin.sleeps.putBackWaking(waking, joined)
 
     fun saveBaby(baby: Baby) {
         viewModelScope.launch {

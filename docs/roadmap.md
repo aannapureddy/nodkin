@@ -33,6 +33,15 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - What is hidden in the calendar is kept in memory only, so everything shows again after the app is closed.
 - Reports keep to midnight, so a day's night sleep there comes from two nights. The calendar adds up one whole night.
 
+## Wakings at night
+
+- A waking is the gap between two night sleeps in the same night. It is worked out from them and never stored, so imported nights show them too.
+- The last wake-up isn't a waking: the parent tapped "Up for the day", or no night sleep follows. A feed during a sleep doesn't make one.
+- Adding a waking splits a sleep. The later part keeps the id, the mood and "Up for the day", because the estimate and alert that morning point to it. Notes stay with the first part.
+- Removing one joins the two sleeps and keeps both notes. Undo puts both back exactly, unless the night has changed since.
+- Estimates learn as they always have: only from time awake that begins between 6 AM and 8 PM, or after "Up for the day."
+- Never a score, target, average or "good night" label.
+
 ## Rules for feeds
 
 - **Answer one question first:** which side was last, for how long, and how long ago that feed started.

@@ -43,6 +43,7 @@ import app.nodkin.ui.ProblemCard
 import app.nodkin.ui.QuietButton
 import app.nodkin.ui.ScreenTitle
 import app.nodkin.ui.ValueBox
+import app.nodkin.ui.night.WakingTimes
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 import java.time.Instant
@@ -85,6 +86,17 @@ fun EditScreen(sleepId: String?, offered: Gap?, onDone: () -> Unit, onOpenSleep:
                 WhenRow(stringResource(R.string.woke_up), end, words.zone, model::setEnd)
             }
             model.problem?.let { ProblemCard(it, draft, onUse = model::change, onOpen = onOpenSleep) }
+            if (model.isFinished && draft.type == SleepType.NIGHT) {
+                val waking = model.waking
+                if (waking == null) {
+                    OutlineButton(stringResource(R.string.add_waking), model::offerWaking, Modifier.fillMaxWidth())
+                } else {
+                    Column {
+                        WakingTimes(waking, draft.start, model.wakingOutside, model::changeWaking)
+                        QuietButton(stringResource(R.string.dont_add_waking), { model.changeWaking(null) })
+                    }
+                }
+            }
             Choices(
                 label = stringResource(R.string.type),
                 options = listOf(

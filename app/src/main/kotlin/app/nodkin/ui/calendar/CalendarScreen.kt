@@ -43,9 +43,11 @@ import app.nodkin.core.feed.Feed
 import app.nodkin.core.sleep.CalendarPages
 import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.sleep.Waking
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.MainState
 import app.nodkin.ui.ScreenTitle
+import app.nodkin.ui.night.WakingDialog
 import app.nodkin.ui.rememberNow
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
@@ -59,6 +61,8 @@ fun CalendarScreen(
     onOpenSleep: (Sleep) -> Unit,
     onOpenFeed: (Feed) -> Unit,
     onAdd: (Gap) -> Unit,
+    onMoveWaking: (Waking, Gap, (Boolean) -> Unit) -> Unit,
+    onRemoveWaking: (Waking) -> Unit,
 ) {
     val model = viewModel<CalendarViewModel>()
     val now by rememberNow()
@@ -76,6 +80,7 @@ fun CalendarScreen(
     // Null means "today", so the calendar moves on by itself in the morning.
     var chosen by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     val date = chosen ?: today
+    var tapped by remember { mutableStateOf<Waking?>(null) }
     val step = if (week) 7L else 1L
 
     fun go(to: LocalDate) {
@@ -147,11 +152,22 @@ fun CalendarScreen(
             val feeds by remember(page) { model.feeds(page) }.collectAsState(emptyList())
             DayView(
                 page, page.date == today, loaded, feeds.takeIf { withFeeds && filter.feeds }, state.prediction, now,
-                onOpenSleep, onOpenFeed, onAdd, filter, headings = !short,
+                onOpenSleep, onOpenFeed, onAdd, filter, headings = !short, onOpenWaking = { tapped = it },
                 // Beside the totals, to leave the day as much room as possible.
                 beside = { if (oneRow) HiddenNote(filter, withFeeds, Modifier.weight(1f), onFilter) },
             )
         }
+    }
+    tapped?.let { waking ->
+        WakingDialog(
+            waking,
+            onMove = { to, onResult -> onMoveWaking(waking, to, onResult) },
+            onRemove = {
+                tapped = null
+                onRemoveWaking(waking)
+            },
+            onDismiss = { tapped = null },
+        )
     }
 }
 

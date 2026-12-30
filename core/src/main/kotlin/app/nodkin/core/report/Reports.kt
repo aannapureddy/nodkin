@@ -5,13 +5,16 @@ import app.nodkin.core.predict.NapRecord
 import app.nodkin.core.predict.PredictionConfig
 import app.nodkin.core.predict.Predictor
 import app.nodkin.core.predict.ShownEstimate
+import app.nodkin.core.sleep.CalendarPages
 import app.nodkin.core.sleep.Day
 import app.nodkin.core.sleep.DayPart
+import app.nodkin.core.sleep.Night
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 /** One day's sleep. Sleeps across midnight count toward both days, each with its own part. */
@@ -46,6 +49,8 @@ data class Report(
     val napsPerDay: Double?,
     val napLength: Duration?,
     val accuracy: Accuracy?,
+    /** Each logged night, whole, oldest first. The days above split nights at midnight. */
+    val nights: List<Night> = emptyList(),
 )
 
 class Reports(private val baby: BabyFacts, private val config: PredictionConfig = PredictionConfig()) {
@@ -61,6 +66,7 @@ class Reports(private val baby: BabyFacts, private val config: PredictionConfig 
         length: Int,
         zone: ZoneId,
         now: Instant,
+        usualWake: LocalTime? = null,
     ): Report {
         val sorted = sleeps.sortedBy { it.start }
         val days = (length - 1L downTo 0L).map { Day(today.minusDays(it), zone) }
@@ -77,6 +83,7 @@ class Reports(private val baby: BabyFacts, private val config: PredictionConfig 
             napsPerDay = full.takeIf { it.isNotEmpty() }?.map { it.naps }?.average(),
             napLength = naps.average { it.clockLength(now) },
             accuracy = accuracy(sorted, shown, days.first().start),
+            nights = CalendarPages(sorted, zone, usualWake, now).let { pages -> days.mapNotNull { pages.page(it.date).night(sorted, now) } },
         )
     }
 

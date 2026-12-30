@@ -57,6 +57,7 @@ import app.nodkin.R
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.sleep.Waking
 import app.nodkin.data.FeedChange
 import app.nodkin.data.SaveResult
 import app.nodkin.ui.calendar.CalendarScreen
@@ -289,6 +290,21 @@ private fun Screens(
         }
     }
 
+    fun removeWaking(waking: Waking) = model.removeWaking(waking) { joined ->
+        if (joined == null) {
+            tell(res.getString(R.string.night_changed))
+        } else {
+            scope.launch {
+                val answer = snackbar.showSnackbar(
+                    message = res.getString(R.string.waking_removed),
+                    actionLabel = res.getString(R.string.undo),
+                    duration = SnackbarDuration.Long,
+                )
+                if (answer == SnackbarResult.ActionPerformed && !model.putBackWaking(waking, joined)) tell(res.getString(R.string.night_changed))
+            }
+        }
+    }
+
     fun upForDay(sleep: Sleep) = model.save(sleep.copy(upForDay = true)) {
         scope.launch {
             val answer = snackbar.showSnackbar(
@@ -436,6 +452,8 @@ private fun Screens(
                         onOpenSleep = { if (it.isRunning) openTimer() else stack.add(EditSleep(it.id)) },
                         onOpenFeed = ::openFeed,
                         onAdd = { stack.add(EditSleep(null, it.from.toEpochMilli(), it.to.toEpochMilli())) },
+                        onMoveWaking = model::moveWaking,
+                        onRemoveWaking = ::removeWaking,
                     )
                 }
                 entry<Reports> { ReportsScreen(state.today.date, state.today.zone, state.feeds) }

@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepProblem
 import app.nodkin.core.sleep.SleepRules
+import app.nodkin.core.sleep.Waking
+import app.nodkin.core.sleep.Wakings
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalTime
@@ -81,6 +83,50 @@ class SleepRepository(
                 }
                 else -> SaveResult.Rejected(problem)
             }
+        }
+        if (result is SaveResult.Saved) onChanged()
+        return result
+    }
+
+    /** Saves [sleep] as two, around time awake [from] one moment [to] another. Null if that isn't inside it. */
+    suspend fun addWaking(sleep: Sleep, from: Instant, to: Instant): SaveResult? {
+        val waking = Wakings.split(sleep, from, to, newId = UUID.randomUUID().toString()) ?: return null
+        return replace(removed = null, saved = listOf(waking.before, waking.after))
+    }
+
+    /** Null if the times don't fit between the two sleeps, or one of them has changed since. */
+    suspend fun moveWaking(waking: Waking, from: Instant, to: Instant): SaveResult? {
+        val moved = Wakings.move(waking, from, to) ?: return null
+        return replace(removed = null, saved = listOf(moved.before, moved.after), expected = listOf(waking.before, waking.after))
+    }
+
+    /** Joins the two sleeps into one, and returns it. Null if one of them has changed since. */
+    suspend fun removeWaking(waking: Waking): Sleep? {
+        val result = replace(removed = waking.before.id, saved = listOf(Wakings.join(waking)), expected = listOf(waking.before, waking.after))
+        return (result as? SaveResult.Saved)?.sleep
+    }
+
+    /** Undoes [removeWaking] exactly, unless the [joined] sleep has been changed or deleted since. */
+    suspend fun putBackWaking(waking: Waking, joined: Sleep): Boolean =
+        replace(removed = null, saved = listOf(waking.before, waking.after), expected = listOf(joined), untouched = true) is SaveResult.Saved
+
+    /**
+     * Swaps sleeps in one go, so a failure can't leave half a night. Returns the last of [saved], or
+     * null if [expected] is no longer what is stored. [untouched] keeps their old change times.
+     */
+    private suspend fun replace(removed: String?, saved: List<Sleep>, expected: List<Sleep> = emptyList(), untouched: Boolean = false): SaveResult? {
+        val result = db.withTransaction {
+            val now = clock.instant()
+            if (expected.any { dao.byId(it.id) != it.toEntity() }) return@withTransaction null
+            val ids = saved.map { it.id } + listOfNotNull(removed)
+            val from = saved.minOf { it.start }.toEpochMilli()
+            val to = saved.map { it.end?.toEpochMilli() ?: Long.MAX_VALUE }.max()
+            val others = dao.near(from, to).map { it.toModel() }.filter { it.id !in ids }
+            val stored = if (untouched) saved else saved.map { SleepRules.joinSameMinute(it, others).copy(updatedAt = now) }
+            stored.forEach { sleep -> SleepRules.check(sleep, others, now)?.let { return@withTransaction SaveResult.Rejected(it) } }
+            removed?.let { dao.delete(it) }
+            stored.forEach { dao.put(it.toEntity()) }
+            SaveResult.Saved(stored.last())
         }
         if (result is SaveResult.Saved) onChanged()
         return result

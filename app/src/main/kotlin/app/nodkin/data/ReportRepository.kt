@@ -22,7 +22,7 @@ class ReportRepository(private val db: NodkinDatabase, private val settings: Set
             baby?.let {
                 val config = PredictionConfig(manualWindow = manual?.let { minutes -> Duration.ofMinutes(minutes.toLong()) })
                 Reports(it.toModel().facts(), config)
-                    .report(sleeps.map(SleepEntity::toModel), log.shown(), today.date, length, today.zone, clock.instant())
+                    .report(sleeps.map(SleepEntity::toModel), log.shown(), today.date, length, today.zone, clock.instant(), it.toModel().usualWake)
             }
         }.flowOn(Dispatchers.Default)
 

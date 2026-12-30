@@ -89,7 +89,7 @@ class CalendarScreenTest {
             NodkinTheme {
                 CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
                     var filter by remember { mutableStateOf(CalendarFilter()) }
-                    CalendarScreen(state, filter, { filter = it }, {}, {}, {})
+                    CalendarScreen(state, filter, { filter = it }, {}, {}, {}, { _, _, _ -> }, {})
                 }
             }
         }
@@ -139,9 +139,9 @@ class CalendarScreenTest {
         // 4 h and 5 h 40 min make 9 h 40 min: the 30 minutes awake don't count.
         compose.onNodeWithContentDescription("Previous day").performClick()
         compose.onNodeWithText("Yesterday").assertIsDisplayed()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Night, 9 h 40 min asleep").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Night, 9 h 40 min asleep, 1 waking, 30 min awake").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("No naps").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Night, 9 hours 40 minutes asleep").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Night, 9 hours 40 minutes asleep, 1 waking, 30 minutes awake").assertIsDisplayed()
     }
 
     private fun toggle(name: String) = compose.onNode(hasText(name) and isToggleable()).performClick()
