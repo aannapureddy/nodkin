@@ -48,6 +48,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -170,6 +171,25 @@ class CalendarViewTest {
         compose.onNodeWithText("Add a past nap").assertIsDisplayed().performClick()
         // 10:15 AM to 6 PM is the longest stretch.
         assertEquals(Gap(at("07T13:50"), at("07T14:20")), added)
+    }
+
+    @Test
+    fun `a past nap isn't offered where her own bedtime makes it a night`() {
+        val now = at("07T20:30")
+        val sleeps = listOf(lastNight, sleep("07T06:55", "07T18:40", SleepType.NAP))
+        val baby = Baby("Testbaby", monday.minusMonths(6), usualBedtime = LocalTime.of(19, 0))
+        val prediction = Prediction(Predictor(baby.facts()).outlook(sleeps), baby, PredictionConfig(), sleeps)
+        var added: Gap? = null
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    DayView(CalendarPages(sleeps, zone, null, now).page(monday), true, sleeps, null, prediction, now, {}, {}, { added = it })
+                }
+            }
+        }
+        compose.onNodeWithText("Add a past nap").performClick()
+        // The longest stretch is 6:40 to 8 PM, but a sleep from 6:30 PM on is a night.
+        assertEquals(Gap(at("07T20:00"), at("07T20:30")), added)
     }
 
     @Test
