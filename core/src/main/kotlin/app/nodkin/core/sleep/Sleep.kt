@@ -31,7 +31,7 @@ enum class SleepType {
         }
 
         private const val DAY_SECONDS = 24 * 60 * 60
-        private const val BEFORE_BEDTIME_SECONDS = 30 * 60
+        internal const val BEFORE_BEDTIME_SECONDS = 30 * 60
     }
 }
 

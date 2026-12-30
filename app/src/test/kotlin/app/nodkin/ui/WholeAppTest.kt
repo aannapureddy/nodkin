@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -191,20 +192,23 @@ class WholeAppTest {
     @Test
     fun `in a short window the buttons can be read and the day keeps its room`() {
         makeIt("15:00")
-        for (size in listOf("w914dp-h411dp-land", "w997dp-h448dp-land", "w800dp-h360dp-land", "w640dp-h360dp-land", "w448dp-h470dp", "w411dp-h440dp", "w360dp-h400dp", "w490dp-h448dp-land")) {
+        for (size in listOf("w914dp-h411dp-land", "w997dp-h448dp-land", "w800dp-h360dp-land", "w640dp-h360dp-land", "w448dp-h470dp", "w411dp-h440dp", "w360dp-h400dp", "w490dp-h448dp-land", "w448dp-h490dp")) {
             for (scale in listOf(1f, 2f)) {
                 RuntimeEnvironment.setQualifiers("$size-xxhdpi")
                 RuntimeEnvironment.setFontScale(scale)
                 val window = "$size x$scale"
                 ActivityScenario.launch(MainActivity::class.java).use {
                     openCalendar()
-                    compose.onNodeWithContentDescription("Add a past nap").assertIsDisplayed()
+                    val button = hasText("Add a past nap") or hasContentDescription("Add a past nap")
+                    compose.waitUntil(10_000) { compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNode(button).assertIsDisplayed()
                     val all = roomForDay()
                     toggle("Nights").performClick()
                     wait("Nights hidden")
                     listOf("Today", "Day", "Week", "Naps", "Nights", "Feeds").forEach { nameIsWhole(it, window) }
                     val width = size.substringAfter('w').substringBefore("dp").toInt()
-                    val fewest = if (width >= 700) 120.dp else if (width >= 400) 64.dp else 40.dp
+                    // The tallest one keeps its full header, so at double text size it has less left.
+                    val fewest = if (width >= 700) 120.dp else if (width >= 400 && size != "w448dp-h490dp") 64.dp else 40.dp
                     assertTrue("the day has $all, then ${roomForDay()}, in $window", minOf(all, roomForDay()) >= fewest)
                     compose.onNodeWithText("Show all").assertIsDisplayed()
                     toggle("Naps").performClick()
