@@ -84,7 +84,7 @@ class Reports(private val baby: BabyFacts, private val config: PredictionConfig 
             napsPerDay = full.takeIf { it.isNotEmpty() }?.map { it.naps }?.average(),
             napLength = naps.average { it.clockLength(now) },
             accuracy = accuracy(sorted, shown, days.first().start),
-            nights = CalendarPages(sorted, zone, usualWake, now).let { pages -> days.mapNotNull { pages.page(it.date).night(sorted, now) } },
+            nights = CalendarPages(sorted, zone, usualWake, now).let { pages -> days.flatMap { pages.page(it.date).nights(sorted, now) } },
         )
     }
 
