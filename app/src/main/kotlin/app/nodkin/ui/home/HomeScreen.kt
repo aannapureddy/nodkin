@@ -77,7 +77,7 @@ fun HomeScreen(
                     }
                     if (running != null) {
                         Spacer(Modifier.height(24.dp))
-                        Asleep(running, now, state.prediction?.bedtime, feeding = state.feeds.running != null, onOpenTimer)
+                        Asleep(running, now, state.prediction?.bedtime(now), feeding = state.feeds.running != null, onOpenTimer)
                     } else {
                         Spacer(Modifier.height(16.dp))
                         Awake(state.lastEnded, now, state, onUpForDay, onSetWindow, onImport)
@@ -108,8 +108,7 @@ private fun Asleep(running: Sleep, now: Instant, bedtime: BedtimeEstimate?, feed
         color = NodkinColors.Sleep,
     )
     BigNumber(words.stopwatch(length), words.spokenLength(length), NodkinColors.Sleep, 84.sp)
-    // Once it has passed, this sleep may well be the night.
-    bedtime?.takeIf { now <= it.to }?.let { BedtimeLine(it, now) }
+    bedtime?.let { BedtimeLine(it, now) }
     if (feeding) Text(stringResource(R.string.timed_separately), style = NodkinText.Small, color = NodkinColors.Quiet)
     Spacer(Modifier.height(16.dp))
     OutlineButton(stringResource(R.string.open_timer), onOpenTimer, Modifier.fillMaxWidth())
@@ -139,7 +138,7 @@ private fun Awake(
             BigNumber(words.length(awake), words.spokenLength(awake), NodkinColors.Text, 68.sp)
             state.prediction?.let {
                 Spacer(Modifier.height(12.dp))
-                NextNap(it.outlook, it.bedtime, state.alerts, now, onUpForDay, onSetWindow)
+                NextNap(it.outlook, it.bedtime(now), state.alerts, now, onUpForDay, onSetWindow)
             }
         } else {
             Text(stringResource(R.string.last_sleep_ended), color = NodkinColors.Quiet)
