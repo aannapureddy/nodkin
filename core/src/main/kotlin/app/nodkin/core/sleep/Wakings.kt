@@ -46,11 +46,11 @@ object Wakings {
 
     /**
      * Whether night sleep [b] belongs to the same night as [a] before it. Both are judged by the clock
-     * where [a] began: flying east over the date line, two nights can begin on the same date. After
-     * [LongestAwake] it is another night, whatever the clock says, because a flight can shorten the day.
+     * where [b] began: the first bedtime after a flight can still be morning where [a] did. After
+     * [LongestAwake] it is another night, whatever the clock says.
      */
     fun isSameNight(a: Sleep, b: Sleep): Boolean =
-        nightOf(a, a.startZone) == nightOf(b, a.startZone) && (a.end == null || clockLength(a.end, b.start) < LongestAwake)
+        nightOf(a, b.startZone) == nightOf(b, b.startZone) && (a.end == null || clockLength(a.end, b.start) < LongestAwake)
 
     /** The date of the evening before [sleep] by the clock in [zone]. A night runs from noon to noon. */
     fun nightOf(sleep: Sleep, zone: ZoneId): LocalDate {
@@ -120,9 +120,9 @@ object Wakings {
         )
     }
 
-    /** At least a minute asleep, awake and asleep again. A running sleep has no [end] to stay inside. */
+    /** At least a minute asleep, awake and asleep again, and not awake so long that it would be two nights. A running sleep has no [end] to stay inside. */
     private fun fits(start: Instant, from: Instant, to: Instant, end: Instant?): Boolean =
-        clockLength(start, from) >= Shortest && clockLength(from, to) >= Shortest && (end == null || clockLength(to, end) >= Shortest)
+        clockLength(start, from) >= Shortest && clockLength(from, to) >= Shortest && clockLength(from, to) < LongestAwake && (end == null || clockLength(to, end) >= Shortest)
 
     private val Shortest: Duration = Duration.ofMinutes(1)
     /** Awake for this long, the baby is up, not waking in the night. */

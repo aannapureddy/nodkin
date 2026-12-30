@@ -41,8 +41,7 @@ data class DayPage(
     /**
      * The sleeps that count toward this day's totals, whole. Each counts on one page only, so the
      * end of the previous night, drawn at the top of this one, belongs to the page before. A night
-     * with wakings counts where its first part does. Without a logged wake-up, a night goes on until
-     * noon, so its end can't land on the next page when its beginning wasn't logged.
+     * with wakings counts where its first part does.
      */
     fun counted(sleeps: List<Sleep>): List<Sleep> {
         val nights = countedNights(sleeps).flatten().toSet()
@@ -50,7 +49,21 @@ data class DayPage(
     }
 
     private fun countedNights(sleeps: List<Sleep>): List<List<Sleep>> =
-        Wakings.nights(near(sleeps)).filter { it.first().start >= nightsFrom && it.first().start < nightsTo }
+        Wakings.nights(near(sleeps)).filter { night ->
+            val start = night.first().start
+            if (isEndOfNight(night)) start >= nightsFrom && start < nightsTo else start >= countFrom && start < countTo
+        }
+
+    /**
+     * Sleep that began in the morning and was over the same day is the end of a night whose beginning
+     * wasn't logged. Without a logged wake-up it counts toward the page before until noon.
+     */
+    private fun isEndOfNight(night: List<Sleep>): Boolean {
+        val first = night.first()
+        val end = night.last().end
+        return first.start.atZone(first.startZone).toLocalTime() < LocalTime.NOON &&
+            (end == null || end.atZone(zone).toLocalDate() == first.start.atZone(zone).toLocalDate())
+    }
 
     /** Only for speed: enough sleeps to hold every night that could count here. */
     private fun near(sleeps: List<Sleep>): List<Sleep> {
