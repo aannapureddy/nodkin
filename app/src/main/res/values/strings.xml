@@ -58,6 +58,7 @@
     <string name="too_early">Too early to predict; follow sleepy cues.</string>
     <string name="no_estimate_at_night">No nap estimate at night.</string>
     <string name="up_for_day">Up for the day</string>
+    <string name="up_at">Up %1$s</string>
     <string name="up_for_day_done">Day started</string>
     <string name="needs_window">From 13 months, set a wake window to see estimates.</string>
     <string name="set_window">Set a wake window</string>

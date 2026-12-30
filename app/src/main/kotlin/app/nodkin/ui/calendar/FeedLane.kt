@@ -41,7 +41,7 @@ import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedKind
 import app.nodkin.core.feed.Side
 import app.nodkin.core.feed.startingTogether
-import app.nodkin.core.sleep.Day
+import app.nodkin.core.sleep.DayPage
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.TimeText
 import app.nodkin.ui.feed.isTextLarge
@@ -54,7 +54,7 @@ val FeedLaneWidth = 104.dp
 
 /** Each feed at its start time, beside the sleeps. Ones too close together to read share a label. */
 @Composable
-fun BoxScope.FeedLane(day: Day, feeds: List<Feed>, now: Instant, onOpen: (Feed) -> Unit) {
+fun BoxScope.FeedLane(day: DayPage, feeds: List<Feed>, now: Instant, onOpen: (Feed) -> Unit) {
     val words = LocalTimeText.current
     val lines = if (isTextLarge()) 2 else 1
     val label = with(LocalDensity.current) { NodkinText.Small.lineHeight.toDp() } * lines + 8.dp

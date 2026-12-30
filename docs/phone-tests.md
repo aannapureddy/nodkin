@@ -16,6 +16,11 @@ The alerts pass on an Android 17 emulator. A real phone adds things an emulator 
 
 **Force stop** in Android's settings cancels alerts until you open Nodkin again. No app can avoid that. Swiping the app away is fine.
 
+## Calendar
+
+1. **Open it in the afternoon.** Is the morning wake-up near the top, where you want it?
+2. **Open it during a night feed.** It should say Today, on the page that began yesterday morning, at the current time.
+
 ## Feeds
 
 One real night tells more than any emulator.

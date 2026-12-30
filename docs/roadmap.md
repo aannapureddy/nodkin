@@ -9,7 +9,17 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.6.0 | Feeds: last 3 sides, timer, bottles, notification, backup | Done |
 | 0.7.0 | Feed history: Huckleberry import, calendar lane, spreadsheet export | Done |
 | 0.8.0 | Seven-day feed report | Done |
+| 0.9.0 | Calendar days start at the morning wake-up | Done |
 | Later | Live Update and a Home screen widget | Ask first |
+
+## How calendar days work
+
+`CalendarPages` in `core/sleep` decides where each day starts and stops. Only the calendar uses it. Stored times, reports, exports and estimates keep to the clock.
+
+- A day starts at the last full hour at least 30 minutes before the morning wake-up. Without a wake-up it uses the usual wake time, or 6 AM.
+- It ends where the next day starts, so every moment is on exactly one page.
+- Today lasts 24 hours, or until tomorrow's page would start if that is later. After midnight, Today is still the page that began yesterday morning.
+- A sleep counts in one day's total. The end of the night, drawn at the top of a page, counts on the page before.
 
 ## Rules for feeds
 

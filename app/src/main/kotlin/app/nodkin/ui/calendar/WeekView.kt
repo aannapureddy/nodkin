@@ -34,9 +34,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.nodkin.R
-import app.nodkin.core.sleep.Day
+import app.nodkin.core.sleep.DayPage
 import app.nodkin.core.sleep.DayPart
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
@@ -46,15 +45,15 @@ import app.nodkin.ui.theme.NodkinText
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 
 private val WeekHeight = 528.dp
 
 /** Seven days side by side, to show the pattern. Tap a day to open it. */
 @Composable
-fun WeekView(days: List<Day>, sleeps: List<Sleep>, today: LocalDate, now: Instant, onOpenDay: (LocalDate) -> Unit) {
+fun WeekView(days: List<DayPage>, sleeps: List<Sleep>, today: LocalDate, now: Instant, onOpenDay: (LocalDate) -> Unit) {
     val words = LocalTimeText.current
-    val axisWidth = with(LocalDensity.current) { 52.sp.toDp() }
+    // Measured in small text, because the largest text sizes scale less.
+    val axisWidth = with(LocalDensity.current) { NodkinText.Small.fontSize.toDp() } * 3.4f
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Key(stringResource(R.string.type_nap), NodkinColors.Sleep)
@@ -65,10 +64,11 @@ fun WeekView(days: List<Day>, sleeps: List<Sleep>, today: LocalDate, now: Instan
             Column(Modifier.width(axisWidth).clearAndSetSemantics {}) {
                 Text(" ", style = NodkinText.Small)
                 Box(Modifier.height(WeekHeight)) {
-                    listOf(0, 6, 12, 18).forEach { hour ->
+                    val top = days.first().start.atZone(days.first().zone).toLocalTime()
+                    listOf(0L, 6L, 12L, 18L).forEach { hour ->
                         Text(
-                            words.hour(LocalTime.of(hour, 0)),
-                            Modifier.offset(y = WeekHeight * hour / 24),
+                            words.hour(top.plusHours(hour)),
+                            Modifier.offset(y = WeekHeight * hour.toInt() / 24),
                             style = NodkinText.Small,
                             color = NodkinColors.Quiet,
                             maxLines = 1,
@@ -78,7 +78,7 @@ fun WeekView(days: List<Day>, sleeps: List<Sleep>, today: LocalDate, now: Instan
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 days.forEach { day ->
-                    DayColumn(day, day.parts(sleeps, now), day.date == today, Modifier.weight(1f)) { onOpenDay(day.date) }
+                    DayColumn(day, day.parts(sleeps, now), day.counted(sleeps), now, day.date == today, Modifier.weight(1f)) { onOpenDay(day.date) }
                 }
             }
         }
@@ -86,10 +86,10 @@ fun WeekView(days: List<Day>, sleeps: List<Sleep>, today: LocalDate, now: Instan
 }
 
 @Composable
-private fun DayColumn(day: Day, parts: List<DayPart>, isToday: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun DayColumn(day: DayPage, parts: List<DayPart>, counted: List<Sleep>, now: Instant, isToday: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val words = LocalTimeText.current
-    val naps = parts.filter { it.sleep.type == SleepType.NAP }
-    val napLength = naps.fold(Duration.ZERO) { sum, part -> sum + part.length }
+    val naps = counted.filter { it.type == SleepType.NAP }
+    val napLength = naps.fold(Duration.ZERO) { sum, nap -> sum + nap.clockLength(now) }
     val summary = if (naps.isEmpty()) {
         stringResource(R.string.no_naps)
     } else {

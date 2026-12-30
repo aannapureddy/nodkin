@@ -54,7 +54,7 @@ Store times in UTC with the original time zone. Allow only one running sleep. Re
 
 1. **Home:** time awake or asleep, one large start/stop button, next nap as a range, and today’s naps.
 2. **Timer:** elapsed time, adjustable start time, stop, and discard with confirmation.
-3. **Calendar:** day timeline and week view. Tap a nap to edit it; tap a gap to add one. Split sleeps that cross midnight for display only.
+3. **Calendar:** day timeline and week view. Tap a nap to edit it; tap a gap to add one. Each day runs from one morning to the next (since 0.9.0; before that, midnight to midnight). Sleeps are split between days for display only.
 4. **Reports:** daily sleep, nap count, average nap length, and predicted versus actual start, over 7, 14 and 30 days.
 5. **Settings:** baby profile, alerts, manual windows, Huckleberry import, export, backup restore and delete all data.
 

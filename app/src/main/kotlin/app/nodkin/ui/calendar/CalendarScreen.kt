@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.nodkin.R
 import app.nodkin.core.feed.Feed
-import app.nodkin.core.sleep.Day
+import app.nodkin.core.sleep.CalendarPages
 import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.ui.LocalTimeText
@@ -50,10 +50,13 @@ fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onOpenFeed: (
     val model = viewModel<CalendarViewModel>()
     val now by rememberNow()
     val words = LocalTimeText.current
-    val today = state.today.date
     val zone = state.today.zone
+    val clockDate = now.atZone(zone).toLocalDate()
+    val recent = remember(clockDate, zone) { model.sleeps(clockDate.minusDays(1), clockDate, zone) }.collectAsState(null).value ?: return
+    val usualWake = state.baby?.usualWake
+    val today = CalendarPages(recent, zone, usualWake, now).today
     var week by rememberSaveable { mutableStateOf(false) }
-    // Null means "today", so the calendar moves on by itself at midnight.
+    // Null means "today", so the calendar moves on by itself in the morning.
     var chosen by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     val date = chosen ?: today
     val step = if (week) 7L else 1L
@@ -62,17 +65,14 @@ fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onOpenFeed: (
         chosen = to.takeIf { it < today }
     }
 
-    val days = remember(date, week, zone) {
-        val first = if (week) 6L downTo 0L else 0L downTo 0L
-        first.map { Day(date.minusDays(it), zone) }
-    }
-    val sleeps by remember(days) { model.sleeps(days.first(), days.last()) }.collectAsState(null)
+    val first = if (week) date.minusDays(6) else date
+    val sleeps by remember(first, date, zone) { model.sleeps(first, date, zone) }.collectAsState(null)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             val title = when {
                 week && date == today -> stringResource(R.string.last_7_days)
-                week -> stringResource(R.string.range, words.shortDate(days.first().date), words.shortDate(days.last().date))
+                week -> stringResource(R.string.range, words.shortDate(first), words.shortDate(date))
                 else -> words.day(date, today)
             }
             ScreenTitle(title, Modifier.weight(1f))
@@ -87,14 +87,16 @@ fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onOpenFeed: (
             Segment(stringResource(R.string.week), week, Modifier.weight(1f)) { week = true }
         }
         val loaded = sleeps ?: return@Column
+        val pages = CalendarPages(loaded, zone, usualWake, now)
         if (week) {
-            WeekView(days, loaded, today, now) {
+            WeekView(pages.week(date), loaded, today, now) {
                 week = false
                 go(it)
             }
         } else {
-            val feeds by remember(days) { model.feeds(days.single()) }.collectAsState(emptyList())
-            DayView(days.single(), loaded, feeds.takeIf { state.feeds.shown }, state.prediction, now, onOpenSleep, onOpenFeed, onAdd)
+            val page = pages.page(date)
+            val feeds by remember(page) { model.feeds(page) }.collectAsState(emptyList())
+            DayView(page, page.date == today, loaded, feeds.takeIf { state.feeds.shown }, state.prediction, now, onOpenSleep, onOpenFeed, onAdd)
         }
     }
 }

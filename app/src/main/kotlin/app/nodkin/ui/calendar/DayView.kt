@@ -50,6 +50,7 @@ import app.nodkin.R
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.predict.PlannedNap
 import app.nodkin.core.sleep.Day
+import app.nodkin.core.sleep.DayPage
 import app.nodkin.core.sleep.DayPart
 import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
@@ -68,10 +69,11 @@ private val ReadableHeight = 26.dp
 
 internal fun heightOf(length: Duration): Dp = HourHeight * (length.toMillis() / 3_600_000f)
 
-/** One day from midnight to midnight. Tap a sleep to edit it, or an empty stretch to add one. */
+/** One day from one morning to the next. Tap a sleep to edit it, or an empty stretch to add one. */
 @Composable
 fun DayView(
-    day: Day,
+    day: DayPage,
+    isToday: Boolean,
     sleeps: List<Sleep>,
     /** Null when the parent has turned feeds off. */
     feeds: List<Feed>?,
@@ -83,13 +85,12 @@ fun DayView(
 ) {
     val words = LocalTimeText.current
     val parts = day.parts(sleeps, now)
-    val naps = parts.filter { it.sleep.type == SleepType.NAP }
-    val isToday = now >= day.start && now < day.end
+    val naps = day.counted(sleeps).filter { it.type == SleepType.NAP }
     val minute = now.truncatedTo(ChronoUnit.MINUTES)
     val planned = remember(prediction, minute, isToday) { if (isToday) prediction?.restOfDay(minute).orEmpty() else emptyList() }
 
     Column(Modifier.fillMaxSize()) {
-        val total = naps.fold(Duration.ZERO) { sum, part -> sum + part.length }
+        val total = naps.fold(Duration.ZERO) { sum, nap -> sum + nap.clockLength(now) }
         Text(
             if (naps.isEmpty()) {
                 stringResource(if (parts.isEmpty()) R.string.nothing_that_day else R.string.no_naps)
@@ -112,9 +113,10 @@ fun DayView(
             val scroll = rememberScrollState()
             val density = LocalDensity.current
             val view = maxHeight
-            LaunchedEffect(day) {
-                // Open on the present, or on the morning of a past day.
-                val focus = if (isToday) heightOf(Duration.between(day.start, now)) - view * 0.65f else HourHeight * 6
+            LaunchedEffect(day.date, day.start) {
+                // Open on the morning, or on the present once it is after midnight.
+                val afterMidnight = isToday && now.atZone(day.zone).toLocalDate() > day.date
+                val focus = if (afterMidnight) heightOf(Duration.between(day.start, now)) - view * 0.65f else 0.dp
                 scroll.scrollTo(with(density) { focus.coerceAtLeast(0.dp).roundToPx() })
             }
             Box(
@@ -123,6 +125,7 @@ fun DayView(
                 Hours(day)
                 day.gaps(parts, now).forEach { gap -> GapArea(day, gap, end, onAdd) }
                 planned.forEach { PlannedBlock(day, it, end) }
+                day.woke?.let { WakeUp(day, it, end) }
                 // Behind the sleeps, so it never crosses the text of one that is running.
                 if (isToday) NowLine(day, now)
                 parts.forEachIndexed { index, part ->
@@ -130,6 +133,8 @@ fun DayView(
                     val room = parts.getOrNull(index - 1)?.from ?: day.end
                     SleepBlock(day, part, room, end) { onOpenSleep(part.sleep) }
                 }
+                // Over the night, which would hide it.
+                day.midnight?.let { Midnight(day, it) }
                 feeds?.let { FeedLane(day, it, now, onOpenFeed) }
             }
         }
@@ -137,7 +142,7 @@ fun DayView(
 }
 
 @Composable
-private fun Hours(day: Day) {
+private fun Hours(day: DayPage) {
     val words = LocalTimeText.current
     // Stepping through real hours keeps the labels right on days when the clocks change.
     val hours = Duration.between(day.start, day.end).toHours()
@@ -145,13 +150,49 @@ private fun Hours(day: Day) {
         val at = day.start.plus(Duration.ofHours(hour))
         Column(Modifier.offset(y = HourHeight * hour.toInt()).fillMaxWidth().clearAndSetSemantics {}) {
             HorizontalDivider(color = NodkinColors.Line)
-            Text(words.hour(at), Modifier.padding(top = 2.dp), style = NodkinText.Small, color = NodkinColors.Quiet)
+            if (at != day.midnight) Text(words.hour(at), Modifier.padding(top = 2.dp), style = NodkinText.Small, color = NodkinColors.Quiet)
         }
     }
 }
 
+/** "Up 6:50", where the night ends. */
 @Composable
-private fun GapArea(day: Day, gap: Gap, end: Dp, onAdd: (Gap) -> Unit) {
+private fun WakeUp(day: DayPage, woke: Instant, end: Dp) {
+    val words = LocalTimeText.current
+    val spoken = stringResource(R.string.up_at, words.time(woke))
+    Text(
+        stringResource(R.string.up_at, words.shortTime(woke)),
+        Modifier
+            .offset(y = heightOf(Duration.between(day.start, woke)))
+            .padding(start = LabelWidth + 14.dp, end = end)
+            .semantics { contentDescription = spoken },
+        style = NodkinText.Small,
+        fontWeight = FontWeight.Bold,
+        color = NodkinColors.Awake,
+        maxLines = 1,
+    )
+}
+
+/** Where the date changes, partway down the page. */
+@Composable
+private fun Midnight(day: DayPage, midnight: Instant) {
+    val words = LocalTimeText.current
+    val date = midnight.atZone(day.zone).toLocalDate()
+    val spoken = words.fullDay(date)
+    Column(Modifier.offset(y = heightOf(Duration.between(day.start, midnight)) - 1.dp).fillMaxWidth().semantics { contentDescription = spoken }) {
+        HorizontalDivider(thickness = 2.dp, color = NodkinColors.Text)
+        Text(
+            words.shortDate(date),
+            Modifier.padding(top = 2.dp).width(LabelWidth - 4.dp).clearAndSetSemantics {},
+            style = NodkinText.Small,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun GapArea(day: DayPage, gap: Gap, end: Dp, onAdd: (Gap) -> Unit) {
     val words = LocalTimeText.current
     val spoken = stringResource(R.string.add_between, words.range(gap.from, gap.to))
     Box(
@@ -178,7 +219,7 @@ private fun GapArea(day: Day, gap: Gap, end: Dp, onAdd: (Gap) -> Unit) {
 }
 
 @Composable
-private fun SleepBlock(day: Day, part: DayPart, room: Instant, end: Dp, onClick: () -> Unit) {
+private fun SleepBlock(day: DayPage, part: DayPart, room: Instant, end: Dp, onClick: () -> Unit) {
     val words = LocalTimeText.current
     val sleep = part.sleep
     val night = sleep.type == SleepType.NIGHT
@@ -235,7 +276,7 @@ private fun SleepBlock(day: Day, part: DayPart, room: Instant, end: Dp, onClick:
 
 /** A nap that may come later. Dashed, because it is only an estimate. */
 @Composable
-private fun PlannedBlock(day: Day, nap: PlannedNap, end: Dp) {
+private fun PlannedBlock(day: DayPage, nap: PlannedNap, end: Dp) {
     val words = LocalTimeText.current
     val dash = with(LocalDensity.current) { PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())) }
     Box(
@@ -264,7 +305,7 @@ private fun PlannedBlock(day: Day, nap: PlannedNap, end: Dp) {
 }
 
 @Composable
-private fun NowLine(day: Day, now: Instant) {
+private fun NowLine(day: DayPage, now: Instant) {
     val words = LocalTimeText.current
     val y = heightOf(Duration.between(day.start, now))
     Row(
