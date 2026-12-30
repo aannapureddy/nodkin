@@ -94,7 +94,9 @@ class WakingsTest {
     @Test
     fun `times must be inside the sleep, in order`() {
         fun fits(from: String, to: String) = Wakings.split(whole, at(from), at(to), "new") != null
-        assertTrue(fits("07T20:31", "08T06:39"))
+        assertTrue(fits("07T20:31", "08T02:30"))
+        assertTrue("6 hours would make it two nights", !fits("07T20:31", "08T02:31"))
+        assertTrue(fits("08T00:40", "08T06:39"))
         listOf(
             "07T20:30" to "07T21:00", "07T20:00" to "07T21:00", "08T06:00" to "08T06:40", "08T06:00" to "08T07:00",
             "08T02:20" to "08T02:00", "08T02:00" to "08T02:00", "08T08:00" to "08T08:20",
@@ -177,6 +179,18 @@ class WakingsTest {
     }
 
     @Test
+    fun `wakings never move a night to another day`() {
+        for (slept in cities) for (viewed in cities) {
+            fun dates(parts: List<Pair<String, String>>): List<LocalDate> {
+                val sleeps = List(3) { nightIn(ZoneId.of(slept), monday.plusDays(it.toLong()), parts) }.flatten()
+                val pages = CalendarPages(sleeps, ZoneId.of(viewed), null, sleeps.last().end!!.plusSeconds(3 * 86_400))
+                return (-3L..6L).flatMap { pages.page(monday.plusDays(it)).nights(sleeps, now) }.map { it.date }
+            }
+            assertEquals("$slept from $viewed", dates(unbroken), dates(broken))
+        }
+    }
+
+    @Test
     fun `flying keeps the night on the plane and the first one after landing apart`() {
         for (from in cities) for (to in cities) for (viewed in listOf(from, to)) for (plane in listOf(broken, unbroken)) {
             val (left, landed) = ZoneId.of(from) to ZoneId.of(to)
@@ -226,6 +240,22 @@ class WakingsTest {
         val chicago = ZoneId.of("America/Chicago")
         val nights = listOf("22:03" to "07:30", "00:47" to "10:00", "00:00" to "07:30", "20:00" to "05:00").mapIndexed { index, parts -> nightIn(chicago, monday.plusDays(index.toLong()), listOf(parts)).map { it.copy(upForDay = index == 1) } }
         checkEachNight("Chicago from Tokyo", nights, ZoneId.of("Asia/Tokyo"))
+    }
+
+    @Test
+    fun `a bedtime soon after landing isn't more of the night on the plane`() {
+        // 7 AM in Los Angeles is 4 PM in Paris. Bedtime at 8 PM there is still morning in Los Angeles.
+        val paris = ZoneId.of("Europe/Paris")
+        val onPlane = nightIn(zone, monday, listOf("21:30" to "07:00"))
+        val home = nightIn(paris, monday.plusDays(1), listOf("20:00" to "06:30"))
+        for (viewed in listOf(paris, zone)) checkEachNight("Los Angeles to Paris, seen from $viewed", listOf(onPlane, home), viewed)
+        assertEquals("the landing is a wake-up", onPlane.single().end, morningWakeUp(onPlane + home, monday.plusDays(1), paris))
+    }
+
+    @Test
+    fun `a night of 12 hours or more that begins in the late morning here counts where it is drawn`() {
+        val losAngeles = List(3) { nightIn(zone, monday.plusDays(it.toLong()), listOf("19:30" to "08:10")) }
+        checkEachNight("Los Angeles from Singapore", losAngeles, ZoneId.of("Asia/Singapore"))
     }
 
     @Test

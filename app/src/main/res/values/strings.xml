@@ -103,7 +103,7 @@
     <string name="night_changed">That night has changed since. Nothing was changed now.</string>
     <string name="awake_from">Awake from</string>
     <string name="asleep_again">Asleep again</string>
-    <string name="waking_outside">Pick times inside this sleep.</string>
+    <string name="waking_outside">Pick times inside this sleep, less than 6 hours apart.</string>
     <string name="night_by_night">Night by night</string>
     <string name="nights_whole_note">Each night is counted whole, under the day it began. The bars split it at midnight.</string>
     <string name="no_night">No night sleep</string>
