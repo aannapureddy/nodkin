@@ -65,10 +65,10 @@ fun NextNap(outlook: Outlook, bedtime: BedtimeEstimate?, alerts: AlertSettings, 
                         AlertTime(outlook, alerts, now)
                     }
                 }
-                bedtime?.let { BedtimeLine(it, now) }
+                bedtime?.takeUnless { it.isOver(now) }?.let { BedtimeLine(it, now) }
                 Reason(outlook.basis)
             }
-            is Outlook.Bedtime -> {
+            is Outlook.Bedtime -> if (!outlook.estimate.isOver(now)) {
                 Text(bedtimeText(outlook.estimate, now), style = NapTime, color = NodkinColors.Sleep)
                 val why = if (outlook.estimate.isSet) R.string.based_on_set_bedtime else R.string.based_on_recent_bedtimes
                 Quiet(stringResource(why) + " " + stringResource(R.string.cues_first))
