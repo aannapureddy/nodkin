@@ -32,6 +32,9 @@ import app.nodkin.FreshApp
 import app.nodkin.NodkinApp
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedReport
+import app.nodkin.core.feed.FeedRules
+import app.nodkin.core.feed.FeedTimer
+import app.nodkin.core.feed.Side
 import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.sleep.CalendarPages
 import app.nodkin.data.ClockFormat
@@ -40,6 +43,7 @@ import app.nodkin.ui.calendar.FeedLane
 import app.nodkin.ui.rememberTimeText
 import app.nodkin.ui.reports.FeedReportView
 import app.nodkin.ui.theme.NodkinTheme
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
@@ -115,6 +119,10 @@ class SideOnlyFeedTest {
         assertEquals(null to null, saved().single().let { it.leftSeconds to it.rightSeconds })
         compose.onNodeWithText("1 feed without minutes.", substring = true).assertExists()
         assertTrue("the calendar", says("M, Right, time not recorded"))
+        compose.onNodeWithText("Right, time not recorded", useUnmergedTree = true).assertExists()
+        assertEquals("the calendar's letter", 1, compose.onAllNodesWithText("R", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("L", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertTrue("the day in the report", says("1 feed, 1 without minutes"))
 
         page.value = Page.EDIT
         compose.waitUntil(10_000) { shows("Save changes") }
@@ -123,5 +131,25 @@ class SideOnlyFeedTest {
         compose.waitUntil(10_000) { says("Last side, right, 9 minutes.") }
         assertEquals(0L to 540L, saved().single().let { it.leftSeconds to it.rightSeconds })
         assertEquals(0, compose.onAllNodesWithText("without minutes", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `Home shows a feed with only a side that started after the running one`() {
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        fun ago(minutes: Long) = now.minus(Duration.ofMinutes(minutes))
+        val running = FeedTimer.start("r", Side.LEFT, ago(35), zone)
+        val right = FeedRules.typed("s", ago(30), zone, Duration.ZERO, Duration.ZERO, Side.RIGHT, now)
+        val older = FeedRules.typed("o", ago(200), zone, Duration.ofMinutes(12), Duration.ZERO, Side.LEFT, now)
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    FeedCard(FeedsState(running = running, recent = listOf(right, running, older)), now, FeedActions({}, { _, _ -> }, {}, {}, {}, {}))
+                }
+            }
+        }
+        compose.onNodeWithText("Right, time not recorded", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Left, 12 min", useUnmergedTree = true).assertExists()
+        assertEquals("the running side isn't listed twice", false, says("in this feed"))
     }
 }

@@ -95,6 +95,7 @@ object FeedTimer {
             },
             spans = emptyList(),
             confirmedAt = null,
+            timeRecorded = true,
         )
     }
 
