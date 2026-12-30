@@ -244,6 +244,9 @@ class BedtimeTest {
         val plan = DayPlanner(baby, config).restOfDay(sleeps, at("10T12:05"))
         assertEquals(listOf("13:20", "15:40", "18:00", "20:20").map { at("10T$it") }, plan.map { it.at })
         assertEquals("bedtime comes next", emptyList<PlannedNap>(), DayPlanner(baby, config).restOfDay(nights + napUntil("20:00"), at("10T20:05")))
+        val older = PredictionConfig(manualWindow = Duration.ofMinutes(150))
+        val own = baby.copy(usualBedtime = LocalTime.of(20, 0))
+        assertEquals("nor long before it", emptyList<PlannedNap>(), DayPlanner(own, older).restOfDay(listOf(napUntil("17:00")), at("10T17:05")))
         assertEquals("overdue until bedtime is near", emptyList<PlannedNap>(), DayPlanner(baby, config).restOfDay(nights + napUntil("19:00"), at("10T20:30")))
     }
 
