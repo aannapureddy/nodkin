@@ -40,6 +40,9 @@ data class Prediction(
     /** When tonight's sleep is likely to begin, or null when there is nothing to go by or it has begun. */
     val bedtime: BedtimeEstimate? = predictor.bedtime(sleeps)
 
+    /** The same, for the screen: gone once a sleep has run past it, which may well be the night, or once the night is over. */
+    fun bedtime(now: Instant): BedtimeEstimate? = bedtime?.takeUnless { it.isOver(now) || (outlook == Outlook.Asleep && now > it.to) }
+
     /** The bedtime of recent nights, whether or not the parent has set one. */
     val recentBedtime: LocalTime? = predictor.recentBedtime(sleeps)
 

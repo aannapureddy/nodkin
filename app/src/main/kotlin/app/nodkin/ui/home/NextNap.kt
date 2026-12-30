@@ -65,7 +65,7 @@ fun NextNap(outlook: Outlook, bedtime: BedtimeEstimate?, alerts: AlertSettings, 
                         AlertTime(outlook, alerts, now)
                     }
                 }
-                bedtime?.takeUnless { it.isOver(now) }?.let { BedtimeLine(it, now) }
+                bedtime?.let { BedtimeLine(it, now) }
                 Reason(outlook.basis)
             }
             is Outlook.Bedtime -> if (!outlook.estimate.isOver(now)) {

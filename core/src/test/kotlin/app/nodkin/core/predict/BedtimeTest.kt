@@ -60,6 +60,8 @@ class BedtimeTest {
         assertEquals("the gap isn't sleep", LocalTime.of(23, 0), alone(sleep("07T19:00", "07T19:55"), sleep("07T20:10", "07T21:10"), sleep("07T23:00", "08T06:30")))
         assertEquals("5:59 PM is too early", LocalTime.of(22, 0), alone(sleep("07T17:59", "07T20:30"), sleep("07T22:00", "08T06:30")))
         assertEquals("2:59 AM is still that night", LocalTime.of(2, 59), alone(sleep("08T02:59", "08T06:30")))
+        assertEquals("exactly 2 hours", LocalTime.of(20, 0), alone(sleep("07T20:00", "07T22:00")))
+        assertEquals("the first of two", LocalTime.of(20, 0), alone(sleep("07T20:00", "07T22:30"), sleep("08T00:00", "08T06:30")))
         assertNull("3 AM isn't", alone(sleep("08T03:00", "08T06:30")))
     }
 
@@ -110,12 +112,58 @@ class BedtimeTest {
         assertEquals(at("10T22:30"), bedtime(napUntil("20:40"), sleep("10T21:40", "10T21:55")))
         assertEquals(at("10T22:30"), bedtime(sleep("10T21:00", "10T21:59")))
         assertNull(bedtime(sleep("10T21:00", "10T22:00")))
+        assertNull("from exactly 90 minutes before", bedtime(sleep("10T20:30", "10T21:30")))
+        assertEquals("a minute earlier", at("10T22:30"), bedtime(sleep("10T20:29", "10T21:30")))
         assertEquals(Outlook.NightWaking(sleep("10T21:00", "10T22:00")), outlook(sleep("10T21:00", "10T22:00")))
         assertNull("the night began before a short sleep", bedtime(sleep("10T22:00", "11T01:00"), sleep("11T01:30", "11T02:10")))
         assertNull("a long night from before then", bedtime(sleep("10T20:10", "11T00:40")))
         assertEquals("a long nap from before then", at("10T22:30"), bedtime(sleep("10T20:05", "10T21:20")))
         assertEquals("past midnight", at("10T22:30"), bedtime(sleep("11T00:10", "11T00:30")))
         assertNull("a night waking after 3 AM", bedtime(sleep("11T03:10", "11T03:30")))
+    }
+
+    @Test
+    fun `a night that begins early is still the night`() {
+        for (type in SleepType.entries) assertTrue("$type", outlook(sleep("10T19:50", "11T01:00", type)) is Outlook.NightWaking)
+        assertNull("one that counts as tonight's bedtime", bedtime(sleep("10T18:00", "10T20:00")))
+        assertEquals("a minute short", at("10T21:30"), bedtime(sleep("10T18:01", "10T20:00")))
+        assertNull("with a short waking", bedtime(sleep("10T19:00", "10T20:10"), sleep("10T20:25", "10T21:15")))
+        assertNull("asleep again", bedtime(sleep("10T18:00", "10T20:00"), sleep("10T20:10", null)))
+        val late = baby.copy(usualBedtime = LocalTime.of(1, 30))
+        assertTrue(outlook(sleep("10T19:50", "10T22:20"), of = late) is Outlook.NightWaking)
+        val nine = baby.copy(usualBedtime = LocalTime.of(21, 0))
+        assertTrue(outlook(sleep("10T19:00", "10T23:00"), of = nine) is Outlook.NightWaking)
+    }
+
+    @Test
+    fun `sleep earlier in the day is never tonight, whatever its label`() {
+        val again = sleep("10T07:05", "10T09:10", SleepType.NIGHT)
+        assertEquals(at("10T10:30"), (outlook(again) as Outlook.Nap).at)
+        assertEquals(at("10T13:20"), (outlook(again, napUntil("12:00")) as Outlook.Nap).at)
+        assertEquals(at("10T16:30"), (outlook(sleep("10T13:00", "10T15:10", SleepType.NIGHT)) as Outlook.Nap).at)
+        val five = baby.copy(usualBedtime = LocalTime.of(17, 0))
+        assertEquals(at("10T08:40"), (outlook(sleep("10T05:10", "10T07:20"), of = five) as Outlook.Nap).at)
+        val seven = nights.map { it.copy(start = it.start.minusSeconds(3 * 3600)) }
+        assertEquals(at("10T10:30"), (Predictor(baby, config).outlook(seven + again) as Outlook.Nap).at)
+    }
+
+    @Test
+    fun `the morning after a night that wasn't logged has a plan`() {
+        // The last wake-up was at 7:30 PM, so bedtime came next, or at 5 PM, so a nap did.
+        for (woke in listOf("19:30", "17:00")) {
+            val sleeps = nights + napUntil(woke)
+            val plan = DayPlanner(baby, config).restOfDay(sleeps, at("11T09:00")).map { it.at }
+            assertEquals(woke, listOf("09:00", "11:20", "13:40", "16:00", "18:20").map { at("11T$it") }, plan)
+            assertEquals("not that same night", emptyList<PlannedNap>(), DayPlanner(baby, config).restOfDay(sleeps, at("11T03:00")))
+        }
+    }
+
+    @Test
+    fun `bedtime follows the clock where the baby woke`() {
+        val newYork = ZoneId.of("America/New_York")
+        val onPlane = napUntil("14:00").copy(endZone = newYork)
+        assertEquals("10 PM in New York", LocalDateTime.parse("2026-12-10T22:00").atZone(newYork).toInstant(), bedtime(onPlane))
+        assertEquals("and nights by where they began", LocalTime.of(1, 0), Evenings(nights.map { it.copy(startZone = newYork) }).usual(today))
     }
 
     @Test
@@ -195,6 +243,10 @@ class BedtimeTest {
         val sleeps = nights + napUntil("12:00")
         val plan = DayPlanner(baby, config).restOfDay(sleeps, at("10T12:05"))
         assertEquals(listOf("13:20", "15:40", "18:00", "20:20").map { at("10T$it") }, plan.map { it.at })
+        assertEquals("bedtime comes next", emptyList<PlannedNap>(), DayPlanner(baby, config).restOfDay(nights + napUntil("20:00"), at("10T20:05")))
+        val older = PredictionConfig(manualWindow = Duration.ofMinutes(150))
+        val own = baby.copy(usualBedtime = LocalTime.of(20, 0))
+        assertEquals("nor long before it", emptyList<PlannedNap>(), DayPlanner(own, older).restOfDay(listOf(napUntil("17:00")), at("10T17:05")))
         assertEquals("overdue until bedtime is near", emptyList<PlannedNap>(), DayPlanner(baby, config).restOfDay(nights + napUntil("19:00"), at("10T20:30")))
     }
 
