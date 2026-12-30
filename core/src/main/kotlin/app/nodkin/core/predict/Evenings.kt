@@ -60,12 +60,14 @@ class Evenings(sleeps: List<Sleep>) {
      */
     fun nightBegan(last: Sleep, evening: LocalDate, bedtime: Instant): Boolean {
         val tonight = sleeps.filter { it.start >= bedtime.minus(Duration.ofDays(1)) && it.start < last.start } + last
+        // By the clock where the baby woke, which is hours behind after a flight west.
+        val six = evening.atTime(STARTS).atZone(last.endZone ?: last.startZone).toInstant()
         return tonight.any { it.start >= bedtime.minus(Near) && clockLength(it.start, it.end ?: it.start) >= ShortestNight } ||
-            joined(tonight).any { block -> block.fold(Duration.ZERO) { sum, sleep -> sum + asleepSince(evening, sleep) } >= NightAsleep }
+            joined(tonight).any { block -> block.fold(Duration.ZERO) { sum, sleep -> sum + asleepSince(six, sleep) } >= NightAsleep }
     }
 
-    private fun asleepSince(evening: LocalDate, sleep: Sleep): Duration {
-        val from = maxOf(sleep.start, evening.atTime(STARTS).atZone(sleep.startZone).toInstant())
+    private fun asleepSince(time: Instant, sleep: Sleep): Duration {
+        val from = maxOf(sleep.start, time)
         return clockLength(from, maxOf(from, sleep.end ?: from))
     }
 
