@@ -22,6 +22,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReportsTest {
@@ -99,7 +100,11 @@ class ReportsTest {
     @Test
     fun `only naps in the chosen days are judged`() {
         val old = sleeps.map { it.copy(id = "old ${it.id}", start = it.start.minus(Duration.ofDays(14)), end = it.end?.minus(Duration.ofDays(14))) }
-        assertEquals(3, checkNotNull(report(old + sleeps).accuracy).sleeps)
+        // Old enough to have had estimates then too.
+        val older = Reports(BabyFacts(today.minusMonths(4).minusDays(20)))
+        fun judged(length: Int) = checkNotNull(older.report(old + sleeps, emptyMap(), today, length, zone, now).accuracy).sleeps
+        assertTrue(judged(7) > 0)
+        assertEquals(judged(7) * 2, judged(21))
     }
 
     @Test

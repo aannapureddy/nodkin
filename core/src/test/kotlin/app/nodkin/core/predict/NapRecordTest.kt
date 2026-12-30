@@ -38,7 +38,7 @@ class NapRecordTest {
                 val before = sleeps.last()
                 val start = before.end!!.plus(minutes(90))
                 // With the range the app would have shown at the time.
-                shown[before.id] = ShownEstimate(start.plus(minutes(if (index % 2 == 0) miss else -miss)), null, minutes(margin(before.end)))
+                shown[before.id] = ShownEstimate(start.plus(minutes(if (index % 2 == 0) miss else -miss)), null, minutes(margin(before.end)), record(before.end).morningOf(before.end))
                 sleeps += Sleep("d$day-$index", start, zone, start.plus(minutes(30)), zone, SleepType.NAP)
             }
         }
@@ -215,7 +215,7 @@ class NapRecordTest {
         val diary = diary(twenty.drop(1))
         val up = diary.sleeps.removeLast().copy(upForDay = true)
         diary.sleeps += up
-        diary.shown[up.id] = ShownEstimate(at(15, "08:40"), null, minutes(diary.margin()))
+        diary.shown[up.id] = ShownEstimate(at(15, "08:40"), null, minutes(diary.margin()), up.end!!.atZone(zone).toLocalDate())
         diary.sleeps += Sleep("again", at(15, "08:00"), zone, at(15, "09:00"), zone, SleepType.NIGHT)
         assertEquals(20, diary.record().scores.size)
         assertEquals(15, diary.margin())

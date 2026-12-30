@@ -166,13 +166,13 @@ class MigrationTest {
             7,
             "INSERT INTO sleep VALUES ('a', 1000, 'America/Los_Angeles', 900123, 'Asia/Kolkata', 'NIGHT', 'CAR', 'HAPPY', 'note', 5, 6, 1, 'i', 'NAP')",
             "INSERT INTO sleep VALUES ('b', 960123, 'Asia/Kolkata', NULL, NULL, 'NIGHT', NULL, NULL, '', 7, 8, 0, NULL, NULL)",
-            "INSERT INTO prediction VALUES ('a', 900123, 900200, 5000000, 4900000, 2000000, 5, 81.5, 1, 0, 6000, 35)",
+            "INSERT INTO prediction VALUES ('a', 900123, 900200, 5000000, 4900000, 2000000, 5, 81.5, 1, 0, 6000, 35, '1970-01-01')",
         )
         val db = NodkinDatabase.open(app)
         val (a, b) = db.sleeps().all().sortedBy { it.startMs }
         assertEquals(SleepEntity("a", 1000, "America/Los_Angeles", 900123, "Asia/Kolkata", SleepType.NIGHT, Place.CAR, Mood.HAPPY, "note", 5, 6, true, "i", SleepType.NAP), a)
         assertEquals(SleepEntity("b", 960123, "Asia/Kolkata", null, null, SleepType.NIGHT, null, null, "", 7, 8), b)
-        assertEquals(listOf(PredictionEntity("a", 900123, 900200, 5000000, 4900000, 2000000, 5, 81.5, true, false, 6000, 35)), db.predictions().all())
+        assertEquals(listOf(PredictionEntity("a", 900123, 900200, 5000000, 4900000, 2000000, 5, 81.5, true, false, 6000, 35, "1970-01-01")), db.predictions().all())
         db.close()
     }
 }
