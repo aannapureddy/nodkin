@@ -11,6 +11,7 @@ import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepProblem
 import app.nodkin.core.sleep.SleepType
 import app.nodkin.core.sleep.Waking
+import app.nodkin.core.sleep.Wakings
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -177,5 +178,15 @@ class WakingRepositoryTest {
         sleeps.addWaking(saved, at("08T02:00"), at("08T02:20"))
         assertEquals(listOf(false, true), stored().map { it.wakingAdded })
         assertEquals(listOf(false, true), stored().map { it.toEntity().toBackup().toEntity().wakingAdded })
+    }
+
+    @Test
+    fun `deleting the sleep between two added wakings leaves the baby awake there`() = runTest {
+        val saved = save(whole)
+        sleeps.addWaking(saved, at("08T02:00"), at("08T02:20"))
+        sleeps.addWaking(stored().last(), at("08T04:00"), at("08T04:20"))
+        sleeps.delete(stored()[1].id)
+        assertEquals(listOf(at("07T20:30") to at("08T02:00"), at("08T04:20") to at("08T06:40")), spans())
+        assertEquals("estimates see it too", stored(), Wakings.asLogged(stored()))
     }
 }

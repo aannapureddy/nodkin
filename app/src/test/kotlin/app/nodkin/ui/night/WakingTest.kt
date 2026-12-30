@@ -323,4 +323,29 @@ class WakingTest {
             assertTrue("covers ${covered / minute} minutes", covered / minute in 0f..6f)
         }
     }
+
+    @Test
+    fun `after removing two wakings in a row, Undo brings back the second`() {
+        save(at(1, "20:30"), at(0, "01:10"))
+        save(at(0, "01:35"), at(0, "04:20"))
+        save(at(0, "04:40"), at(0, "06:40"))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openLastNight()
+            wait("2 wakings")
+            fun remove(waking: String) {
+                compose.onNodeWithContentDescription(waking, substring = true).performScrollTo().performClick()
+                wait("Edit waking")
+                tap("Remove waking")
+            }
+            remove("Awake 25 minutes")
+            wait("Night, 9 h 50 min asleep, 1 waking")
+            remove("Awake 20 minutes")
+            wait("10 h 10 min asleep")
+            wait("Waking removed")
+            assertEquals(1, compose.onAllNodesWithText("Undo").fetchSemanticsNodes().size)
+            tap("Undo")
+            wait("Night, 9 h 50 min asleep, 1 waking")
+            assertEquals(listOf(at(1, "20:30") to at(0, "04:20"), at(0, "04:40") to at(0, "06:40")), spans())
+        }
+    }
 }

@@ -158,7 +158,12 @@ class SleepRepository(
         dao.near(sleeps.minOf { it.start }.toEpochMilli(), sleeps.maxOf { it.end?.toEpochMilli() ?: Long.MAX_VALUE }).map { it.toModel() }
 
     suspend fun delete(id: String) {
-        dao.delete(id)
+        db.withTransaction {
+            // The waking before the next sleep is gone with this one, so estimates must see the gap as it now is.
+            val next = dao.byId(id)?.let { dao.nextAfter(it.startMs) }
+            dao.delete(id)
+            if (next?.wakingAdded == true) dao.put(next.copy(wakingAdded = false))
+        }
         onChanged()
     }
 }

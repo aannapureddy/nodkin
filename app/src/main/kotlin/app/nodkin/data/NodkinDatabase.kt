@@ -29,6 +29,9 @@ interface SleepDao {
     @Query("SELECT * FROM sleep WHERE endMs IS NULL OR (startMs < :toMs AND endMs > :fromMs)")
     suspend fun near(fromMs: Long, toMs: Long): List<SleepEntity>
 
+    @Query("SELECT * FROM sleep WHERE startMs > :startMs ORDER BY startMs LIMIT 1")
+    suspend fun nextAfter(startMs: Long): SleepEntity?
+
     @Query("SELECT * FROM sleep WHERE id = :id")
     suspend fun byId(id: String): SleepEntity?
 
