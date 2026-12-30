@@ -1,6 +1,8 @@
 package app.nodkin.alerts
 
 import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.Intent
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -97,6 +99,21 @@ class StartNightTest {
         app.sendBroadcast(Intent(app, StartNapReceiver::class.java))
         until("the nap to start") { running() != null }
         assertEquals(SleepType.NAP, running()?.type)
+    }
+
+    @Test
+    fun `its alarm shows the alert, and a restart sets it again before the first unlock`() {
+        val now = Instant.now()
+        app.bedtimeAlerts.store.due = DueAlert("a", now.minusSeconds(3600), now.plusSeconds(600), now.plusSeconds(2400), "8:00 PM", "6:00 PM")
+        val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
+        assertEquals(0, alarms.scheduledAlarms.size)
+        LockedBootReceiver().onReceive(app, Intent(Intent.ACTION_LOCKED_BOOT_COMPLETED))
+        assertEquals(1, alarms.scheduledAlarms.size)
+
+        app.bedtimeAlerts.store.due = app.bedtimeAlerts.store.due?.copy(alertAt = now.minusSeconds(1))
+        BedtimeAlertReceiver().onReceive(app, Intent())
+        val shown = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { it.extras.getString("android.title") }
+        assertEquals(listOf("Bedtime likely around 8:00 PM"), shown)
     }
 
     private fun wait(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
