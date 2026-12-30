@@ -19,10 +19,13 @@ data class BabyFacts(
     val usualBedtime: LocalTime? = null,
 ) {
     /** Completed months, from the due date for a baby born before 37 weeks. */
-    fun months(on: LocalDate): Int {
-        val from = dueDate.takeIf { bornBefore37Weeks } ?: birthDate
-        return ChronoUnit.MONTHS.between(from, on).toInt()
-    }
+    fun months(on: LocalDate): Int = ChronoUnit.MONTHS.between(countFrom, on).toInt()
+
+    /** The first day [months] gives this age. A baby born on the 31st turns a month older on the 1st where a month is shorter. */
+    fun firstDayAt(months: Int): LocalDate =
+        countFrom.plusMonths(months.toLong()).let { if (months(it) < months) it.plusDays(1) else it }
+
+    private val countFrom: LocalDate get() = dueDate.takeIf { bornBefore37Weeks } ?: birthDate
 }
 
 /** What to tell the parent about the next sleep. */
@@ -87,14 +90,14 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
     /** The outlook after waking from [last] at [woke], using only [history] from before then. */
     fun after(last: Sleep, woke: Instant, history: List<AwakePeriod>): Outlook {
         val zone = last.endZone ?: last.startZone
-        val months = baby.months(woke.atZone(zone).toLocalDate())
-        if (months < WakeWindows.FIRST_MONTH) return Outlook.TooYoung
+        val date = woke.atZone(zone).toLocalDate()
+        if (baby.months(date) < WakeWindows.FIRST_MONTH) return Outlook.TooYoung
         if (!isDaytime(last, woke)) return Outlook.NightWaking(last)
-        val typical = WakeWindows.forMonths(months)
+        val typical = WakeWindows.on(date, baby)
         val manual = config.manualWindow
         val nap = when {
             manual != null -> Outlook.Nap(
-                last, woke, manual, config.margin, typical?.let { Duration.ofMinutes(it.start.toLong()) },
+                last, woke, manual, config.margin, typical?.let { Duration.ofMinutes(roundHalfUp(it.start)) },
                 Basis(periods = 0, medianMinutes = null, afterShortNap = false, manual = true),
             )
             typical != null -> calculate(last, woke, history, typical)
@@ -105,16 +108,16 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
     }
 
     /** Whether [period] is one to learn from, for a baby whose [longest] usual window is this many minutes. */
-    fun counts(period: AwakePeriod, longest: Long): Boolean =
+    fun counts(period: AwakePeriod, longest: Number): Boolean =
         isDaytime(period.after, period.woke) &&
             period.length >= config.shortestPeriod &&
-            period.length.toMinutes() <= longest * config.longestPeriodFactor
+            period.length.toMinutes() <= longest.toDouble() * config.longestPeriodFactor
 
-    private fun calculate(last: Sleep, woke: Instant, history: List<AwakePeriod>, typical: WakeWindow): Outlook.Nap {
+    private fun calculate(last: Sleep, woke: Instant, history: List<AwakePeriod>, typical: WindowOnDate): Outlook.Nap {
         val oldest = woke.minus(config.history)
         val position = if (last.typeForEstimates == SleepType.NIGHT) Position.BEFORE_FIRST_NAP else Position.BETWEEN_NAPS
         val lengths = history
-            .filter { it.woke >= oldest && it.woke < woke && counts(it, typical.longest.toLong()) }
+            .filter { it.woke >= oldest && it.woke < woke && counts(it, typical.longest) }
             .filter { baby.usualBedtime == null || positionOf(it) == position }
             .map { it.length.toMinutes() }
         val median = median(lengths)
@@ -122,13 +125,13 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
         val short = clockLength(last.start, woke) < config.shortNap
         var minutes = weight * (median ?: 0.0) + (1 - weight) * typical.start
         if (short) minutes *= config.shortNapFactor
-        minutes = minutes.coerceIn(typical.shortest.toDouble(), typical.longest.toDouble())
+        minutes = minutes.coerceIn(typical.shortest, typical.longest)
         return Outlook.Nap(
             after = last,
             woke = woke,
             window = Duration.ofMinutes(roundHalfUp(minutes)),
             margin = config.margin,
-            ageOnlyWindow = Duration.ofMinutes(typical.start.toLong()),
+            ageOnlyWindow = Duration.ofMinutes(roundHalfUp(typical.start)),
             basis = Basis(lengths.size, median, short, manual = false),
         )
     }

@@ -86,8 +86,8 @@ class NapRecord(
     /** Leaves out nights and gaps in logging, by the same rule the prediction learns from. */
     private fun believable(period: AwakePeriod): Boolean {
         val zone = period.after.endZone ?: period.after.startZone
-        val typical = WakeWindows.forMonths(baby.months(period.woke.atZone(zone).toLocalDate()))
-        val longest = typical?.longest?.toLong() ?: config.manualWindow?.toMinutes() ?: return false
+        val typical = WakeWindows.on(period.woke.atZone(zone).toLocalDate(), baby)
+        val longest = typical?.longest ?: config.manualWindow?.toMinutes() ?: return false
         return automatic.counts(period, longest)
     }
 

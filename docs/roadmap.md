@@ -33,6 +33,12 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - What is hidden in the calendar is kept in memory only, so everything shows again after the app is closed.
 - Reports keep to midnight, so a day's night sleep there comes from two nights. The calendar adds up one whole night.
 
+## Growing into the next age
+
+- The age table has steps. Around a birthday that changes the window, each number moves in a straight line from 7 days before to 7 days after, so no estimate jumps overnight.
+- `WakeWindows.on(date, baby)` is the only way estimates, learning and scoring read the table, so they can't disagree. Only the final estimate is rounded.
+- The first estimate at 2 months and the switch to a manual window at 13 months don't ease. A manual window always wins.
+
 ## Wakings at night
 
 - A waking is the gap between two night sleeps in the same night. It is worked out from them and never stored, so imported nights show them too.

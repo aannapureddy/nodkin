@@ -1,10 +1,15 @@
 package app.nodkin.core.predict
 
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 /** How long a baby of one age is usually awake between sleeps, in minutes. */
 data class WakeWindow(val shortest: Int, val start: Int, val longest: Int)
+
+/** The same on one date, in minutes with fractions, because it moves a little each day around a change of age. */
+data class WindowOnDate(val shortest: Double, val start: Double, val longest: Double)
 
 /** Every number the prediction uses that isn't measured from the baby's own sleeps. */
 object WakeWindows {
@@ -24,6 +29,34 @@ object WakeWindows {
         in 10..12 -> WakeWindow(180, 210, 240)
         else -> null
     }
+
+    /**
+     * The typical window for [baby] on [date], or null outside the range. A change of age starts
+     * 7 days before its birthday and is complete 7 days after, so an estimate never jumps overnight.
+     * The first window and the switch to a manual one have nothing to change from or to, so they don't ease.
+     */
+    fun on(date: LocalDate, baby: BabyFacts): WindowOnDate? {
+        val months = baby.months(date)
+        val now = forMonths(months) ?: return null
+        val since = ChronoUnit.DAYS.between(baby.firstDayAt(months), date)
+        val until = ChronoUnit.DAYS.between(date, baby.firstDayAt(months + 1))
+        val before = forMonths(months - 1)
+        val after = forMonths(months + 1)
+        return when {
+            since < EASE_DAYS && before != null -> ease(before, now, since)
+            until <= EASE_DAYS && after != null -> ease(now, after, -until)
+            else -> ease(now, now, 0)
+        }
+    }
+
+    /** From [old] to [new], [days] after the birthday, or before it when negative. */
+    private fun ease(old: WakeWindow, new: WakeWindow, days: Long): WindowOnDate {
+        val share = ((days + EASE_DAYS) / (2.0 * EASE_DAYS)).coerceIn(0.0, 1.0)
+        fun between(from: Int, to: Int) = from + share * (to - from)
+        return WindowOnDate(between(old.shortest, new.shortest), between(old.start, new.start), between(old.longest, new.longest))
+    }
+
+    private const val EASE_DAYS = 7L
 }
 
 data class PredictionConfig(
