@@ -97,6 +97,12 @@ class ReportsTest {
     }
 
     @Test
+    fun `only naps in the chosen days are judged`() {
+        val old = sleeps.map { it.copy(id = "old ${it.id}", start = it.start.minus(Duration.ofDays(14)), end = it.end?.minus(Duration.ofDays(14))) }
+        assertEquals(3, checkNotNull(report(old + sleeps).accuracy).sleeps)
+    }
+
+    @Test
     fun `the parent's own window doesn't change how old sleeps are judged`() {
         val manual = Reports(BabyFacts(today.minusMonths(2).minusDays(10)), PredictionConfig(manualWindow = Duration.ofMinutes(200)))
         assertEquals(report(sleeps).accuracy, manual.report(sleeps, emptyMap(), today, 7, zone, now).accuracy)

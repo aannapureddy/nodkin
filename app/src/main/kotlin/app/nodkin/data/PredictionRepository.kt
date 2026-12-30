@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.first
 /** The manual wake windows the parent can choose, in minutes. */
 val ManualWindowMinutes = 30..600
 
+/** How far either side of an estimate its range can go. */
+val ShownMarginMinutes = PredictionConfig().run { margin.toMinutes()..widestMargin.toMinutes() }
+
 /** The next nap, and what it was worked out from. */
 data class Prediction(
     val outlook: Outlook,

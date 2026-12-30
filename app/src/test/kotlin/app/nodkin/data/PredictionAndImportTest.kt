@@ -253,6 +253,15 @@ class PredictionAndImportTest {
         assertTrue(alert is AlertPlan.At)
         assertEquals(alert, AlertPlanner.plan(nap, AlertSettings(), now, zone, false))
 
+        // Deleting an old nap leaves 19, but today's range has been shown.
+        val old = db.sleeps().all().first { it.id.startsWith("nap") && it.id.endsWith("-1") }
+        val estimate = checkNotNull(db.predictions().bySleep(old.id))
+        db.sleeps().delete(old.id)
+        assertEquals(35, (predictions.update()?.outlook as Outlook.Nap).margin.toMinutes())
+        db.sleeps().put(old)
+        db.predictions().put(estimate)
+        assertEquals(nap, predictions.update()?.outlook)
+
         // Reports judges today's nap by the 35 minutes shown, and the older ones by the 15 they had.
         val today = db.predictions().bySleep("night0")
         assertEquals(35L to before.at.toEpochMilli(), today?.marginMinutes to today?.predictedMs)

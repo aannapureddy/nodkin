@@ -495,7 +495,10 @@ private fun Screens(
                                 onProblem = { tell(res.getString(it)) },
                             )
                         },
-                        onCancel = ::back,
+                        onCancel = {
+                            back()
+                            imports.close()
+                        },
                     )
                 }
                 entry<EditBaby> {

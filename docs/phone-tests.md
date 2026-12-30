@@ -12,6 +12,9 @@ The alerts pass on an Android 17 emulator. A real phone adds things an emulator 
 6. **Edit twice.** Change the last nap's wake time twice. Home should show one new alert time, and one alert should arrive.
 7. **Update.** Install a newer version. Every nap should still be there, and a due alert should still arrive.
 
+8. **Start from the alert.** With the app closed, tap **Start nap** on an alert. The alert should go and "Baby is asleep" should appear.
+9. **Stop from the notification.** With the app still closed, tap **Stop** on "Baby is asleep". It should go, and Home should show the nap.
+
 **Do Not Disturb** can silence alerts. If you want them through, allow Nodkin under **Settings > Modes > Do Not Disturb > Apps**.
 
 **Force stop** in Android's settings cancels alerts until you open Nodkin again. No app can avoid that. Swiping the app away is fine.

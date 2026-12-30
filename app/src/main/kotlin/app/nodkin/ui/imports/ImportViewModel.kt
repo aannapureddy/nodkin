@@ -17,6 +17,7 @@ import app.nodkin.nodkin
 import java.io.IOException
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,8 +30,12 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     private var file: HuckleberryFile? = null
     private var zone: ZoneId = ZoneId.systemDefault()
     private var choices = ImportChoices()
-    private var baby: Baby? = null
 
+    private var reading: Job? = null
+
+    /** The details the preview was made with during setup, or null once the baby is saved. */
+    var baby by mutableStateOf<Baby?>(null)
+        private set
     val latest = imports.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     var fileName by mutableStateOf("")
         private set
@@ -39,10 +44,13 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     var withSleeps by mutableStateOf(true)
     var withFeeds by mutableStateOf(true)
 
-    /** Reads the file and makes a preview. Nothing is saved yet. */
-    /** [baby] is given during setup, when the details are not saved yet. */
+    /**
+     * Reads the file and makes a preview. Nothing is saved yet. [baby] is given during setup, when the
+     * details are not saved yet. Closing, or opening another file, stops one that is still being read.
+     */
     fun open(uri: Uri, baby: Baby? = null, onReady: () -> Unit, onProblem: (Int) -> Unit) {
-        viewModelScope.launch {
+        reading?.cancel()
+        reading = viewModelScope.launch {
             val problem = try {
                 val text = withContext(Dispatchers.IO) { read(uri) }
                 val read = text?.let { withContext(Dispatchers.Default) { HuckleberryFile.read(it) } }
@@ -99,6 +107,7 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun close() {
+        reading?.cancel()
         file = null
         preview = null
         baby = null
@@ -110,7 +119,10 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun refresh() {
-        file?.let { preview = imports.preview(it, zone, choices, baby) }
+        val from = file ?: return
+        val made = imports.preview(from, zone, choices, baby)
+        // It may have been closed in the meantime.
+        if (file === from) preview = made
     }
 
     /** The file as text, or null if it is far too big to be an export. */

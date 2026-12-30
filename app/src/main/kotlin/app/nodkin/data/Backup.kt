@@ -471,5 +471,5 @@ private fun BackupPrediction.toEntity() = PredictionEntity(
     afterShortNap = afterShortNap,
     manual = manual,
     alertedMs = alerted?.let(::ms),
-    marginMinutes = marginMinutes,
+    marginMinutes = marginMinutes?.also { require(it in ShownMarginMinutes) },
 )
