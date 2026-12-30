@@ -11,6 +11,7 @@ import app.nodkin.core.feed.Contents
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedKind
 import app.nodkin.core.feed.FeedSource
+import app.nodkin.core.feed.FeedRules
 import app.nodkin.core.feed.FeedTimer
 import app.nodkin.core.feed.Side
 import app.nodkin.core.feed.VolumeUnit
@@ -211,6 +212,20 @@ class BackupTest {
         assertTrue("\"format\": 1," in backups.export())
         db.feeds().put(feeds.first().toEntity())
         assertTrue("\"format\": 2," in backups.export())
+    }
+
+    @Test
+    fun `a feed with only a side stays not recorded, and older versions refuse the file`() = runTest {
+        val now = Instant.ofEpochMilli(9_000_000)
+        val sideOnly = FeedRules.typed("s", Instant.ofEpochMilli(3_000_000), la, Duration.ZERO, Duration.ZERO, Side.RIGHT, now)
+        db.feeds().put(sideOnly.toEntity())
+        assertEquals(null to null, db.feeds().all().single().let { it.leftSeconds to it.rightSeconds })
+        val text = backups.export()
+        assertTrue("\"format\": 3," in text && "\"rightSeconds\": null" in text)
+        backups.deleteEverything()
+        backups.restore((backups.check(text) as BackupCheck.Good).backup)
+        assertEquals(listOf(sideOnly), savedFeeds())
+        assertEquals(null to null, db.feeds().all().single().let { it.leftSeconds to it.rightSeconds })
     }
 
     @Test

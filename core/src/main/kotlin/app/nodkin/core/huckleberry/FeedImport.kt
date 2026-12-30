@@ -71,7 +71,7 @@ object FeedImport {
     private fun isSame(logged: Feed, fromFile: Feed): Boolean = when {
         logged.kind != fromFile.kind -> false
         logged.kind == FeedKind.BOTTLE -> Duration.between(logged.start, fromFile.start).abs() <= SAME_BOTTLE
-        else -> FeedRules.overlap(logged, fromFile) || minute(logged.start) == minute(fromFile.start)
+        else -> FeedRules.sharesTime(logged, fromFile) || minute(logged.start) == minute(fromFile.start)
     }
 
     private fun minute(at: Instant) = at.truncatedTo(ChronoUnit.MINUTES)
@@ -98,6 +98,7 @@ object FeedImport {
             notes = (listOf(notes) + extras).filter { it.isNotEmpty() }.joinToString("\n"),
             source = FeedSource.IMPORTED,
             createdAt = now,
+            timeRecorded = left != null || right != null,
         )
         if ((ends ?: starts) > now) return null.also { onProblem(FeedImportProblem.InTheFuture(feed)) }
         return feed

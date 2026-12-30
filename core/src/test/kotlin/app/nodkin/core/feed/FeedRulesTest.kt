@@ -71,8 +71,49 @@ class FeedRulesTest {
     }
 
     @Test
+    fun `a side is enough, and it counts as one of the last three`() {
+        val right = breast("13:00", 0, 0, Side.RIGHT)
+        assertNull(FeedRules.check(right, null, emptyList(), now))
+        assertEquals(false to true, right.timeRecorded to right.hasNoMinutes)
+        val older = breast("10:00", 11, 0)
+        assertEquals(listOf(SideRow.Known(right, Side.RIGHT, null), known(older, Side.LEFT, 11)), LastSides.of(listOf(older, right), 3, now))
+        // Tapping Done at once is measured, and is not the same thing.
+        val tapped = FeedTimer.finish(FeedTimer.start("t", Side.LEFT, at("14:00"), zone), at("14:00"))
+        assertEquals(known(tapped, Side.LEFT, 0), LastSides.sides(tapped, now).single())
+    }
+
+    @Test
+    fun `a feed with only a side is a moment, so nothing overlaps it`() {
+        val right = breast("13:25", 0, 0, Side.RIGHT)
+        val long = breast("13:20", 10, 0)
+        val running = FeedTimer.start("r", Side.LEFT, at("13:00"), zone)
+        assertNull(FeedRules.check(right, null, listOf(long, running), now))
+        assertNull(FeedRules.check(long, null, listOf(right), now))
+        assertEquals(FeedProblem.InTheFuture, FeedRules.check(breast("14:48", 0, 0, Side.RIGHT), null, emptyList(), now))
+        // With minutes it is a stretch again.
+        assertEquals(FeedProblem.Overlaps(long), FeedRules.check(FeedRules.retimed(right, right.start, Duration.ZERO, min(9), Side.RIGHT), right, listOf(long), now))
+    }
+
+    @Test
+    fun `minutes can be added to a side and taken out again`() {
+        val right = breast("13:00", 0, 0, Side.RIGHT)
+        val timed = FeedRules.retimed(right, right.start, Duration.ZERO, min(9), Side.RIGHT)
+        assertEquals(listOf<Any?>(true, at("13:09"), min(9)), listOf(timed.timeRecorded, timed.end, timed.right))
+        val paused = timed.copy(end = at("13:12"))
+        assertEquals(right, FeedRules.retimed(paused, right.start, Duration.ZERO, Duration.ZERO, Side.RIGHT))
+    }
+
+    @Test
+    fun `a feed can't be left with neither side nor minutes`() {
+        val right = breast("13:00", 0, 0, Side.RIGHT)
+        assertEquals(FeedProblem.NoSideOrMinutes, FeedRules.check(right.copy(lastSide = null), right, emptyList(), now))
+        val timed = breast("13:00", 9, 0)
+        assertEquals(FeedProblem.NoSideOrMinutes, FeedRules.check(FeedRules.retimed(timed, timed.start, Duration.ZERO, Duration.ZERO, null), timed, emptyList(), now))
+    }
+
+    @Test
     fun `other reasons to refuse`() {
-        assertEquals(FeedProblem.NoMinutes, FeedRules.check(breast("13:00", 0, 0), null, emptyList(), now))
+        assertEquals(FeedProblem.NoSideOrMinutes, FeedRules.check(breast("13:00", 0, 0), null, emptyList(), now))
         assertEquals(FeedProblem.InTheFuture, FeedRules.check(breast("14:40", 10, 0), null, emptyList(), now))
         assertEquals(FeedProblem.InTheFuture, FeedRules.check(bottle("15:00", null), null, emptyList(), now))
         assertEquals(FeedProblem.NoAmount, FeedRules.check(bottle("13:00", Amount(0.0, VolumeUnit.ML)), null, emptyList(), now))

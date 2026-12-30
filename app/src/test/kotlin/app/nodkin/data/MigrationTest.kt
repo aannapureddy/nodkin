@@ -3,6 +3,8 @@ package app.nodkin.data
 import android.app.Application
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import app.nodkin.core.feed.FeedKind
+import app.nodkin.core.feed.FeedSource
 import app.nodkin.core.feed.Side
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
@@ -114,6 +116,29 @@ class MigrationTest {
         assertEquals(listOf(SleepType.NIGHT, SleepType.NAP), db.sleeps().all().map { it.toModel().typeForEstimates })
         assertEquals(3, db.imports().all().single().feedCount)
         assertEquals("f", db.feeds().all().single().id)
+        db.close()
+    }
+
+    @Test
+    fun `version 5 keeps the minutes of every feed`() = runTest {
+        create(
+            5,
+            "INSERT INTO sleep VALUES ('a', 1000, 'America/Los_Angeles', 900123, 'Asia/Kolkata', 'NIGHT', 'CAR', 'HAPPY', 'note', 5, 6, 1, 'i', 'NAP')",
+            "INSERT INTO `import` VALUES ('i', 50, 1, '[]', 3)",
+            "INSERT INTO feed VALUES ('f', 'BREAST', 1000, 'America/Los_Angeles', 900000, 840, 540, 'RIGHT', NULL, NULL, NULL, 'note', 'TIMED', 5, 6, NULL, NULL, NULL)",
+            "INSERT INTO feed VALUES ('g', 'BREAST', 2000000, 'America/Los_Angeles', 2000000, 0, 0, 'LEFT', NULL, NULL, NULL, '', 'TIMED', 5, 6, 'i', NULL, NULL)",
+            "INSERT INTO feed VALUES ('h', 'BOTTLE', 3000000, 'America/Los_Angeles', NULL, 0, 0, NULL, 3.5, 'OZ', 'FORMULA', '', 'TYPED', 5, 6, NULL, NULL, NULL)",
+        )
+        val db = NodkinDatabase.open(app)
+        assertEquals(SleepType.NAP, db.sleeps().all().single().clockType)
+        val (both, tapped, bottle) = db.feeds().all()
+        assertEquals(
+            FeedEntity("f", FeedKind.BREAST, 1000, "America/Los_Angeles", 900000, 840, 540, Side.RIGHT, null, null, null, "note", FeedSource.TIMED, 5, 6, null, null, null),
+            both,
+        )
+        // Measured as nothing, which is not the same as not recorded.
+        assertEquals(listOf<Any?>(0L, "i", true), listOf(tapped.leftSeconds, tapped.importId, tapped.toModel().timeRecorded))
+        assertEquals(3.5, bottle.amount)
         db.close()
     }
 }

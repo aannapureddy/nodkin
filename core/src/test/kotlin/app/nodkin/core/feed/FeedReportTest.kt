@@ -58,6 +58,15 @@ class FeedReportTest {
     }
 
     @Test
+    fun `a feed with only a side counts as a feed and adds no minutes`() {
+        val sideOnly = FeedRules.typed("s", at("2026-12-07T09:00"), zone, min(0), min(0), Side.RIGHT, now)
+        val day = days(sideOnly, breast("2026-12-07T12:00", 5, 0))[5]
+        assertEquals(listOf<Any?>(2, min(5), min(0), 1), listOf(day.feeds, day.left, day.right, day.feedsWithoutMinutes))
+        val running = FeedTimer.start("r", Side.RIGHT, now, zone)
+        assertEquals(0, days(running).last().feedsWithoutMinutes)
+    }
+
+    @Test
     fun `a running feed counts so far`() {
         val running = FeedTimer.start("r", Side.RIGHT, at("2026-12-08T14:50"), zone)
         assertEquals(1 to min(10), days(running).last().let { it.feeds to it.right })

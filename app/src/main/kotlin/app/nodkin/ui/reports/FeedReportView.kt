@@ -90,9 +90,11 @@ fun FeedReportView(days: List<FeedDay>, unit: VolumeUnit, today: LocalDate) {
         }
         HorizontalDivider(color = NodkinColors.Line)
         val missing = days.sumOf { it.bottlesWithoutAmount }
+        val withoutMinutes = days.sumOf { it.feedsWithoutMinutes }
         val notes = listOfNotNull(
             stringResource(R.string.feed_report_note),
             if (days.last().date == today && days.last().feeds > 0) stringResource(R.string.feed_report_today, words.weekdayName(today)) else null,
+            if (withoutMinutes > 0) pluralStringResource(R.plurals.feed_report_no_minutes, withoutMinutes, withoutMinutes) else null,
             if (missing > 0) pluralStringResource(R.plurals.feed_report_missing, missing, missing) else null,
         )
         Text(notes.joinToString(" "), Modifier.padding(top = 16.dp), style = NodkinText.Small, color = NodkinColors.Quiet)
@@ -144,6 +146,7 @@ private fun inWords(day: FeedDay, words: TimeText): String = listOfNotNull(
     pluralStringResource(R.plurals.feeds_together, day.feeds, day.feeds),
     day.left.takeUnless { it.isZero }?.let { stringResource(R.string.lane_side_length, words.side(Side.LEFT), minutes(it)) },
     day.right.takeUnless { it.isZero }?.let { stringResource(R.string.lane_side_length, words.side(Side.RIGHT), minutes(it)) },
+    day.feedsWithoutMinutes.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.without_minutes, it, it) },
     day.bottle?.let { stringResource(R.string.in_bottles, words.amount(it)) },
 ).joinToString()
 

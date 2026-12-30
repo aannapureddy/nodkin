@@ -88,6 +88,13 @@ class FeedImportTest {
     }
 
     @Test
+    fun `a side remembered during a feed in the file is the same feed`() {
+        val sideOnly = FeedRules.typed("mine", at("2026-12-07T09:07"), zone, min(0), min(0), Side.RIGHT, now)
+        val preview = preview(rows, listOf(sideOnly))
+        assertEquals(listOf(at("2026-12-07T09:00")), preview.alreadyLogged.map { it.start })
+    }
+
+    @Test
     fun `a feed already logged in Nodkin is kept, and the file's copy is listed`() {
         val timed = FeedRules.typed("mine", at("2026-12-07T09:03"), zone, min(11), min(8), Side.RIGHT, now)
         val bottle = Feed("b", FeedKind.BOTTLE, at("2026-12-07T01:05"), zone, amount = Amount(90.0, VolumeUnit.ML))

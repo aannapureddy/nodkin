@@ -54,6 +54,8 @@ data class Feed(
     val spans: List<Span> = emptyList(),
     /** When the parent last said this feed is still going. */
     val confirmedAt: Instant? = null,
+    /** False when only the side is remembered. [left] and [right] are then zero, but nobody measured that. */
+    val timeRecorded: Boolean = true,
 ) {
     val isRunning: Boolean get() = spans.isNotEmpty()
 
@@ -71,6 +73,13 @@ data class Feed(
         side == Side.LEFT -> left
         else -> right
     }
+
+    /** A finished breast feed whose length nobody knows, such as an old import with no side either. */
+    val hasNoMinutes: Boolean
+        get() = kind == FeedKind.BREAST && !isRunning && left.isZero && right.isZero && (!timeRecorded || lastSide == null)
+
+    /** Only a point in time: a bottle, or a feed with a side but no minutes. */
+    val isMoment: Boolean get() = kind == FeedKind.BOTTLE || (!timeRecorded && !isRunning && (end == null || end == start))
 
     fun total(now: Instant): Duration = time(Side.LEFT, now) + time(Side.RIGHT, now)
 }

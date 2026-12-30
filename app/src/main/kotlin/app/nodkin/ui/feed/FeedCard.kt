@@ -164,13 +164,13 @@ private fun SideLine(row: SideRow, above: SideRow?, first: Boolean, now: Instant
     val ago = words.ago(feed.start, feed.zone, now)
     val spokenAgo = words.spokenAgo(feed.start, feed.zone, now)
     val what = when (row) {
-        is SideRow.Known -> stringResource(R.string.side_and_length, words.sideName(row.side), words.feedLength(row.length))
+        is SideRow.Known -> stringResource(R.string.side_and_length, words.sideName(row.side), row.length?.let(words::feedLength) ?: stringResource(R.string.time_not_recorded))
         is SideRow.OrderNotRecorded -> stringResource(R.string.both_sides, feed.left.toMinutes().toInt(), feed.right.toMinutes().toInt())
         is SideRow.SideNotRecorded -> stringResource(R.string.side_not_recorded)
     }
     val spoken = when (row) {
         is SideRow.Known -> {
-            val length = words.spokenFeedLength(row.length)
+            val length = row.length?.let(words::spokenFeedLength) ?: stringResource(R.string.time_not_recorded)
             when {
                 feed.isRunning -> stringResource(R.string.side_this_feed_spoken, words.sideName(row.side), length)
                 first -> stringResource(R.string.last_side_spoken, words.side(row.side), length, spokenAgo)

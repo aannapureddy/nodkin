@@ -4,6 +4,7 @@ import app.nodkin.core.feed.Amount
 import app.nodkin.core.feed.Contents
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedKind
+import app.nodkin.core.feed.FeedRules
 import app.nodkin.core.feed.FeedTimer
 import app.nodkin.core.feed.Side
 import app.nodkin.core.feed.VolumeUnit
@@ -140,5 +141,8 @@ class ReportsTest {
         assertEquals(listOf("", "", "", ""), rows[3].slice(listOf(2, 3, 9, 10)))
         assertEquals(listOf("", "", "", "3.5", "oz", "Breast milk"), rows[4].drop(9))
         assertEquals(listOf("", "", "", "", "", ""), rows[5].drop(9))
+        val sideOnly = FeedRules.typed("e", at(18, "09:00"), zone, Duration.ZERO, Duration.ZERO, Side.RIGHT, now)
+        val row = Csv.rows(RecordsCsv.write(emptyList(), listOf(sideOnly), now))[1]
+        assertEquals(listOf("2030-06-18 09:00", "", "", "", "", "Right"), row.slice(listOf(1, 2, 3, 9, 10, 11)))
     }
 }

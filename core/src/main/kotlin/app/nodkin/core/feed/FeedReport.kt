@@ -13,6 +13,8 @@ data class FeedDay(
     /** Null when no bottle that day has an amount. */
     val bottle: Amount?,
     val bottlesWithoutAmount: Int,
+    /** Breast feeds that count as feeds but add no minutes. */
+    val feedsWithoutMinutes: Int = 0,
 )
 
 object FeedReport {
@@ -31,6 +33,7 @@ object FeedReport {
                 right = time(Side.RIGHT),
                 bottle = if (amounts.isEmpty()) null else Amount.total(amounts, unit),
                 bottlesWithoutAmount = bottles.size - amounts.size,
+                feedsWithoutMinutes = logged.count { it.hasNoMinutes },
             )
         }
     }
