@@ -178,6 +178,18 @@ class BedtimeTest {
     }
 
     @Test
+    fun `after a flight west an afternoon sleep isn't the night`() {
+        fun there(zone: String, time: String) = LocalDateTime.parse("2026-12-10T$time").atZone(ZoneId.of(zone)).toInstant()
+        fun flown(from: String, to: String, landed: ZoneId) = Sleep("plane", there("America/New_York", from), ZoneId.of("America/New_York"), there("America/New_York", to), landed, SleepType.NAP)
+        // 5 to 8 PM in New York ends at 5 PM in Los Angeles.
+        assertEquals(at("10T18:20"), (outlook(flown("17:00", "20:00", zone)) as Outlook.Nap).at)
+        assertEquals(at("10T20:20"), (outlook(flown("18:00", "20:05", zone), sleep("10T18:30", "10T19:00")) as Outlook.Nap).at)
+        assertEquals(at("10T20:00"), (outlook(flown("17:00", "20:00", ZoneId.of("America/New_York")), sleep("10T18:10", "10T18:40")) as Outlook.Nap).at)
+        val chicago = ZoneId.of("America/Chicago")
+        assertEquals(there("America/Chicago", "20:25"), (outlook(flown("17:50", "20:05", chicago)) as Outlook.Nap).at)
+    }
+
+    @Test
     fun `up for the day looks to the next evening`() {
         val up = sleep("09T22:10", "10T05:10").copy(upForDay = true)
         assertEquals(at("10T22:00"), Predictor(baby, config).bedtime(nights.dropLast(1) + sleep("06T22:00", "07T06:30") + up)?.at)
