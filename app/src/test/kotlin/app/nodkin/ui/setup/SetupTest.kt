@@ -35,7 +35,6 @@ import app.nodkin.ui.imports.ImportViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.TimeZone
@@ -306,7 +305,7 @@ class SetupTest {
     fun `closing right after a change leaves no preview`() {
         val model = ViewModelProvider(compose.activity)[ImportViewModel::class.java]
         val export = export()
-        val details = Baby("Testbaby", born, usualBedtime = LocalTime.of(now.hour, 0).minusHours(1))
+        val details = Baby("Testbaby", born, usualBedtime = now.toLocalTime().minusMinutes(100))
         compose.runOnUiThread { model.open(export, details, onReady = {}, onProblem = {}) }
         compose.waitUntil(10_000) {
             compose.waitForIdle()
