@@ -1,6 +1,7 @@
 package app.nodkin.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.os.Looper
@@ -94,18 +95,27 @@ class WhatSheLikesTest {
 
     @Test
     fun `a nap starts from the alert and stops from the running notification, with the app closed`() {
-        // Awake long enough for the alert to be due, but not for the nap to have passed.
+        // Awake for just so long that the alert is due in a few seconds.
         makeIt("13:00", awake = 0)
         val nap = checkNotNull(app.napAlerts.store.due).napAt
         val window = Duration.between(now, nap)
+        val lead = Duration.between(checkNotNull(app.napAlerts.store.due).alertAt, nap)
         runBlocking {
-            val woke = now.minus(window).plusSeconds(300)
+            val woke = Instant.now().minus(window).plus(lead).plusSeconds(3)
             app.sleeps.save(Sleep("last", woke.minus(Duration.ofHours(1)), ZoneId.systemDefault(), woke, ZoneId.systemDefault(), SleepType.NAP))
         }
-        checkNotNull(titled("Nap")) { "no alert" }.press("Start nap")
+        val due = checkNotNull(app.napAlerts.store.due).alertAt
+        val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single { it.triggerAtMs == due.toEpochMilli() }
+        assertNull("not before it is due", titled("Nap"))
+        Thread.sleep(Duration.between(Instant.now(), due).toMillis().coerceAtLeast(0) + 50)
+        // What Android does with the app closed.
+        @Suppress("DEPRECATION")
+        checkNotNull(alarm.operation).send()
+        until("the alert") { titled("Nap") != null }
+        titled("Nap")!!.press("Start nap")
         until("start") { runBlocking { app.sleeps.currentlyRunning() } != null }
         until("the running notification") { titled("Baby is asleep") != null }
-        assertNull("the alert goes away", titled("Nap"))
+        until("the alert to go") { titled("Nap") == null }
 
         titled("Baby is asleep")!!.press("Stop")
         until("stop") { runBlocking { app.sleeps.currentlyRunning() } == null }
@@ -174,6 +184,31 @@ class WhatSheLikesTest {
                     val height = button.getBoundsInRoot().height
                     assertTrue("$name is $height at $scale", height >= 64.dp)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `the buttons during a feed stay big, also at double text size`() {
+        makeIt("13:00", awake = 15)
+        fun assertBig(name: String, where: String, scroll: Boolean) {
+            val button = compose.onNode((hasContentDescription(name, substring = true) or hasText(name, substring = true)) and hasClickAction())
+            if (scroll) button.performScrollTo()
+            val height = button.getBoundsInRoot().height
+            assertTrue("$name $where is $height", height >= 64.dp)
+        }
+        for (scale in listOf(1f, 2f)) {
+            RuntimeEnvironment.setFontScale(scale)
+            ActivityScenario.launch(MainActivity::class.java).use { screen ->
+                wait("Start nap")
+                compose.onNodeWithContentDescription("Start timing the left side").performScrollTo().performClick()
+                wait("Pause")
+                listOf("Switch to right", "Pause", "Done").forEach { assertBig(it, "on the timer at $scale", scroll = false) }
+                screen.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                wait("Start nap")
+                listOf("Switch to right", "Done").forEach { assertBig(it, "on Home at $scale", scroll = true) }
+                compose.onNode(hasText("Done") and hasClickAction()).performClick()
+                compose.waitUntil(10_000) { !shows("Switch to right") }
             }
         }
     }
