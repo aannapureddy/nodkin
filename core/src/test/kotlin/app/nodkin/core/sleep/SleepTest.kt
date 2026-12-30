@@ -137,6 +137,10 @@ class SleepTest {
 
         fun hours(time: String, type: SleepType) = sleep(at("2030-05-01T$time"), null).chosen(type).askAfter.toHours()
         assertEquals(listOf(4L, 14L, 14L, 14L, 4L), listOf("19:59", "20:00", "03:00", "05:59", "06:00").map { hours(it, SleepType.NAP) })
+        // 1 PM where the baby fell asleep, whatever the time is elsewhere.
+        val away = ZoneId.of("Asia/Tokyo")
+        assertEquals(4L, Sleep("away", LocalDateTime.parse("2030-05-01T13:00").atZone(away).toInstant(), away).askAfter.toHours())
+        assertEquals(14L, Sleep("away", LocalDateTime.parse("2030-05-01T21:00").atZone(away).toInstant(), away).askAfter.toHours())
         assertEquals("labeled night at any hour", listOf(14L, 14L, 14L), listOf("13:00", "18:30", "20:00").map { hours(it, SleepType.NIGHT) })
     }
 

@@ -398,9 +398,12 @@ class BedtimeAlertsTest {
     fun `it doesn't come back once dismissed`() {
         sentAt930()
         app.getSystemService(NotificationManager::class.java).cancelAll()
+        // Something else of Nodkin's is still there.
+        naps.sendTest()
         now = at("10T21:35")
         refresh(sleep("10T19:50", "10T20:50"))
-        assertTrue(shown().isEmpty())
+        assertEquals("only the other one", 1, shown().size)
+        assertFalse(titles().any { it.orEmpty().startsWith("Bedtime") })
         assertTrue(alarms.scheduledAlarms.isEmpty())
     }
 

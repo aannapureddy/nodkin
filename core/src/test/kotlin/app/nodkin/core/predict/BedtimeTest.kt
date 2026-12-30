@@ -200,6 +200,10 @@ class BedtimeTest {
         assertTrue(waking is Outlook.NightWaking)
         assertEquals(listOf(false, true), missing(waking, "11T13:59", "11T14:00"))
         // Adding a sleep wouldn't bring an estimate here.
+        val old = BabyFacts(LocalDate.of(2025, 10, 1))
+        val night = listOf(sleep("10T22:00", "11T02:00"))
+        assertEquals(listOf(false), missing(Predictor(old).outlook(night), "11T14:00"))
+        assertEquals("with a window of her own", listOf(true), missing(Predictor(old, config).outlook(night), "11T14:00"))
         for (none in listOf(Outlook.NothingLogged, Outlook.Asleep, Outlook.TooYoung, Outlook.NeedsManualWindow)) assertEquals(listOf(false), missing(none, "20T12:00"))
     }
 

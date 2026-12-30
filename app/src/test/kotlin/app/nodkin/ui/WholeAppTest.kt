@@ -183,6 +183,26 @@ class WholeAppTest {
     }
 
     @Test
+    fun `on the timer a nap is asked about after 4 hours and a sleep from 8 PM isn't`() {
+        val zone = makeIt("17:05")
+        runBlocking { app.sleeps.save(Sleep("n", now.minus(Duration.ofMinutes(245)), zone)) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("Fix the start or discard")
+            compose.onNodeWithText("Fix the start or discard").performClick()
+            wait("Still asleep?")
+        }
+        runBlocking { app.sleeps.delete("n") }
+        val later = makeIt("00:20")
+        runBlocking { app.sleeps.save(Sleep("late", now.minus(Duration.ofMinutes(250)), later, type = SleepType.NAP)) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("Fix the start or discard")
+            compose.onNodeWithText("Fix the start or discard").performClick()
+            wait("Started earlier than you tapped?")
+            compose.onNodeWithText("Still asleep?").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun `a past nap is added from Calendar, today and on an earlier day`() {
         val zone = makeIt("15:00")
         ActivityScenario.launch(MainActivity::class.java).use {

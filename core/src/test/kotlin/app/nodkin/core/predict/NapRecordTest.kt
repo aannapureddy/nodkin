@@ -292,6 +292,11 @@ class NapRecordTest {
         flown.sleeps += Sleep("plane", at(16, "09:00"), newYork, at(16, "14:00"), zone, SleepType.NAP)
         flown.shown.replaceAll { id, estimate -> if (id == "night") estimate.copy(margin = minutes(25)) else estimate }
         assertEquals("no new day begins on landing", 25, flown.margin())
+        // Flying east, it is 6:40 AM on the 16th in London and still the evening of the 15th at home.
+        val east = changing()
+        east.sleeps += Sleep("plane", at(15, "17:00"), zone, at(15, "22:40"), ZoneId.of("Europe/London"), SleepType.NAP)
+        assertEquals(40, east.margin())
+        assertEquals(LocalDate.of(2030, 6, 16), east.record().morningOf(at(15, "22:40")))
     }
 
     @Test

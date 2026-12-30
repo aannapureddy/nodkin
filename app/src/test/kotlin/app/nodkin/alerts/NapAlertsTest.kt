@@ -10,6 +10,7 @@ import app.nodkin.core.predict.BabyFacts
 import app.nodkin.core.predict.Outlook
 import app.nodkin.core.predict.Predictor
 import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.sleep.SleepType
 import app.nodkin.ui.TimeText
 import java.time.Clock
 import java.time.Duration
@@ -153,5 +154,15 @@ class NapAlertsTest {
         alerts.checkOnLongSleep(night)
         @Suppress("DEPRECATION")
         assertEquals(listOf(now.plus(Duration.ofHours(14)).toEpochMilli()), alarms.scheduledAlarms.map { it.triggerAtMs })
+    }
+
+    @Test
+    fun `a nap is asked about after 4 hours, and a sleep from the evening after 14`() {
+        now = at("13:01")
+        alerts.checkOnLongSleep(Sleep("nap", at("13:00"), zone))
+        assertEquals(at("17:00").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
+        now = at("20:11")
+        alerts.checkOnLongSleep(Sleep("late", at("20:10"), zone, type = SleepType.NAP))
+        assertEquals(at("20:10").plusSeconds(14 * 3600).toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
     }
 }
