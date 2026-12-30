@@ -37,7 +37,8 @@ class NapRecordTest {
             misses.forEachIndexed { index, miss ->
                 val before = sleeps.last()
                 val start = before.end!!.plus(minutes(90))
-                shown[before.id] = ShownEstimate(start.plus(minutes(if (index % 2 == 0) miss else -miss)), null, config.margin)
+                // With the range the app would have shown at the time.
+                shown[before.id] = ShownEstimate(start.plus(minutes(if (index % 2 == 0) miss else -miss)), null, minutes(margin(before.end)))
                 sleeps += Sleep("d$day-$index", start, zone, start.plus(minutes(30)), zone, SleepType.NAP)
             }
         }
@@ -75,6 +76,7 @@ class NapRecordTest {
         // 80% of 21 is 16.8, so the 17th.
         assertEquals(20, NapRecord.marginFor(List(16) { 3L } + List(5) { 18L }).toMinutes())
         assertEquals(15, NapRecord.marginFor(List(17) { 3L } + List(4) { 18L }).toMinutes())
+        assertEquals("the 80th of 100", 20, NapRecord.marginFor(List(79) { 3L } + List(21) { 18L }).toMinutes())
     }
 
     @Test
@@ -102,6 +104,10 @@ class NapRecordTest {
         val diary = diary(twenty)
         diary.night(23)
         assertEquals(35, diary.margin())
+        diary.night(24)
+        assertEquals("the oldest began exactly 14 days ago", 35, diary.margin())
+        diary.sleeps += Sleep("nap", at(24, "19:00"), zone, at(24, "20:00"), zone, SleepType.NAP)
+        assertEquals("and that evening", 35, diary.margin())
         diary.night(25)
         assertEquals("most are too old by then", 15, diary.margin())
     }
@@ -143,11 +149,111 @@ class NapRecordTest {
     @Test
     fun `a nap is judged by the range that was shown`() {
         val diary = diary(twenty)
-        val (id, estimate) = diary.shown.entries.first { it.key == "n14" }
+        val id = diary.record().scores.first { it.miss in 16..35 }.period.after.id
+        val estimate = diary.shown.getValue(id)
         diary.shown[id] = estimate.copy(margin = minutes(35))
         val record = diary.record()
+        assertEquals(20, record.scores.size)
         record.scores.forEach { assertEquals(it.miss <= if (it.period.after.id == id) 35 else 15, record.inRange(it)) }
         assertTrue(record.scores.any(record::inRange) && !record.scores.all(record::inRange))
+    }
+
+    @Test
+    fun `an edit or an import changes the range only from the next morning`() {
+        for (change in listOf<(Diary) -> Unit>(
+            // A day's naps gone, so too few scores are left.
+            { diary -> diary.sleeps.removeAll { it.id.startsWith("d12") } },
+            { diary -> diary.shown.keys.filter { it.startsWith("d1") }.forEach { id -> diary.shown[id] = diary.shown.getValue(id).let { it.copy(napAt = it.napAt.plus(minutes(200))) } } },
+        )) {
+            val diary = diary(twenty)
+            diary.day(15, listOf(5, 5))
+            val before = diary.margin()
+            assertEquals(35, before)
+            change(diary)
+            assertEquals(before, diary.margin())
+            assertEquals(before, diary.margin(at(15, "06:30")))
+            diary.night(16)
+            assertFalse(before == diary.margin())
+        }
+    }
+
+    @Test
+    fun `a flight changes nothing about the range`() {
+        for ((home, away) in listOf("America/New_York" to "America/Chicago", "America/New_York" to "America/Los_Angeles", "America/Los_Angeles" to "Pacific/Honolulu", "America/Los_Angeles" to "Europe/London")) {
+            val diary = Diary().also { it.sleeps += diary(twenty).sleeps; it.shown += diary(twenty).shown }
+            // The same clock times, at home.
+            fun Sleep.at(zone: ZoneId) = copy(
+                start = start.atZone(startZone).toLocalDateTime().atZone(zone).toInstant(), startZone = zone,
+                end = end!!.atZone(endZone!!).toLocalDateTime().atZone(zone).toInstant(), endZone = zone,
+            )
+            val local = diary.sleeps.map { it.at(ZoneId.of(home)) }
+            diary.sleeps.clear()
+            diary.sleeps += local
+            val moved = Duration.between(at(15, "06:30"), local.last().end!!)
+            diary.shown.replaceAll { _, estimate -> estimate.copy(napAt = estimate.napAt.plus(moved)) }
+            assertEquals(35, diary.margin())
+            val start = local.last().end!!.plus(minutes(90))
+            diary.sleeps += Sleep("flight", start, ZoneId.of(home), start.plus(minutes(60)), ZoneId.of(away), SleepType.NAP)
+            assertEquals("$home to $away", 35, diary.margin())
+        }
+    }
+
+    @Test
+    fun `a night that ends in another time zone has its morning there`() {
+        val newYork = ZoneId.of("America/New_York")
+        val diary = diary(twenty.drop(1))
+        assertEquals(15, diary.margin())
+        // One more day, then a flight. 6:30 AM in New York is 3:30 AM at home.
+        diary.day(15, listOf(38))
+        val wake = LocalDateTime.parse("2030-06-16T06:30").atZone(newYork).toInstant()
+        diary.sleeps += Sleep("flight", at(15, "20:30"), zone, wake, newYork, SleepType.NIGHT)
+        assertEquals("yesterday's nap counts now", 35, diary.margin())
+    }
+
+    @Test
+    fun `sleeping again after getting up isn't a new morning`() {
+        val diary = diary(twenty.drop(1))
+        val up = diary.sleeps.removeLast().copy(upForDay = true)
+        diary.sleeps += up
+        diary.shown[up.id] = ShownEstimate(at(15, "08:40"), null, minutes(diary.margin()))
+        diary.sleeps += Sleep("again", at(15, "08:00"), zone, at(15, "09:00"), zone, SleepType.NIGHT)
+        assertEquals(20, diary.record().scores.size)
+        assertEquals(15, diary.margin())
+    }
+
+    @Test
+    fun `a day with no logged morning keeps the last one's range`() {
+        val diary = diary(twenty)
+        diary.sleeps += Sleep("nap", at(16, "13:00"), zone, at(16, "14:00"), zone, SleepType.NAP)
+        assertEquals(35, diary.margin())
+    }
+
+    @Test
+    fun `an imported nap is judged by the range it would have had`() {
+        val diary = Diary()
+        // Awake for 60 to 120 minutes, in no order, so the estimates miss by a lot.
+        val lengths = Random(4)
+        for (day in 2..20) {
+            diary.night(day)
+            repeat(4) { index ->
+                val start = diary.sleeps.last().end!!.plus(minutes(60L + lengths.nextInt(61)))
+                diary.sleeps += Sleep("d$day-$index", start, zone, start.plus(minutes(45)), zone, SleepType.NAP)
+            }
+        }
+        val record = diary.record()
+        val late = record.scores.filter { it.period.woke >= at(20, "00:00") }
+        val range = record.marginAt(at(20, "06:30")).toMinutes()
+        assertTrue("$range", range > 15)
+        late.forEach { assertEquals(it.miss <= range, record.inRange(it)) }
+        assertTrue("one that only the wider range holds", record.scores.any { it.miss > 15 && record.inRange(it) })
+    }
+
+    @Test
+    fun `a range never begins before the baby woke`() {
+        val woke = at(10, "06:30")
+        val config = PredictionConfig(manualWindow = minutes(30), margin = minutes(45))
+        val nap = Predictor(baby, config).outlook(listOf(Sleep("n", at(9, "20:30"), zone, woke, zone, SleepType.NIGHT))) as Outlook.Nap
+        assertEquals(listOf(woke, at(10, "07:00"), at(10, "07:45")), listOf(nap.from, nap.at, nap.to))
     }
 
     @Test

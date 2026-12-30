@@ -89,6 +89,7 @@ data class BackupSleep(
     val upForDay: Boolean = false,
     val importId: String? = null,
     val clockType: String? = null,
+    val wakingAdded: Boolean = false,
 )
 
 @Serializable
@@ -353,6 +354,7 @@ internal fun SleepEntity.toBackup() = BackupSleep(
     upForDay = upForDay,
     importId = importId,
     clockType = clockType?.name,
+    wakingAdded = wakingAdded,
 )
 
 /** Throws if any value makes no sense, which [BackupRepository.check] reports as damage. */
@@ -371,6 +373,7 @@ internal fun BackupSleep.toEntity() = SleepEntity(
     upForDay = upForDay,
     importId = importId,
     clockType = clockType?.let(SleepType::valueOf),
+    wakingAdded = wakingAdded,
 )
 
 /** Writes and reads the sleeps an import replaced. */
@@ -468,5 +471,5 @@ private fun BackupPrediction.toEntity() = PredictionEntity(
     afterShortNap = afterShortNap,
     manual = manual,
     alertedMs = alerted?.let(::ms),
-    marginMinutes = marginMinutes,
+    marginMinutes = marginMinutes?.also { require(it in ShownMarginMinutes) },
 )

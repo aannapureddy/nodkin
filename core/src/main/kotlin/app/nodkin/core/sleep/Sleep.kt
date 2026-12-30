@@ -70,6 +70,8 @@ data class Sleep(
     val importId: String? = null,
     /** What the clock alone calls this sleep, kept only when the usual bedtime made [type] differ. */
     val clockType: SleepType? = null,
+    /** The waking before this sleep was added by hand. Estimates still see one sleep: [Wakings.asLogged]. */
+    val wakingAdded: Boolean = false,
 ) {
     /** Estimates and alerts use this, so labelling by bedtime can't move them. */
     val typeForEstimates: SleepType get() = clockType ?: type

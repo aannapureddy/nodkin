@@ -51,7 +51,8 @@ sealed interface Outlook {
         val basis: Basis,
     ) : Outlook {
         val at: Instant get() = woke.plus(window)
-        val from: Instant get() = at.minus(margin)
+        /** Never before the baby woke, which only a very short window of the parent's own could cause. */
+        val from: Instant get() = maxOf(woke, at.minus(margin))
         val to: Instant get() = at.plus(margin)
     }
 }

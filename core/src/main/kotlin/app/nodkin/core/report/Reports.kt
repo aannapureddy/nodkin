@@ -11,6 +11,7 @@ import app.nodkin.core.sleep.DayPart
 import app.nodkin.core.sleep.Night
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
+import app.nodkin.core.sleep.Wakings
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -96,7 +97,7 @@ class Reports(private val baby: BabyFacts, private val config: PredictionConfig 
     private fun List<DayPart>.asleep() = fold(Duration.ZERO) { sum, part -> sum + part.length }
 
     private fun accuracy(sleeps: List<Sleep>, shown: Map<String, ShownEstimate>, from: Instant): Accuracy? {
-        val record = NapRecord(baby, config, sleeps, shown, NapRecord.since(from, config))
+        val record = NapRecord(baby, config, Wakings.asLogged(sleeps), shown, NapRecord.since(from, config))
         val scores = record.scores.filter { it.period.woke >= from }
         val median = Predictor.median(scores.map { it.miss }) ?: return null
         return Accuracy(scores.size, median, Predictor.median(scores.mapNotNull { it.ageOnlyMiss }), scores.count(record::inRange))

@@ -14,6 +14,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.11.0 | A past feed can be saved with only a side | Done |
 | 0.12.0 | Setup offers import, restore or skip after the baby's details | Done |
 | 0.13.0 | The nap range is as wide as its record says it should be | Done |
+| 0.14.0 | Night wakings: shown, added, changed and removed | Done |
 | 0.15.0 | Estimates move gradually into the next age over two weeks | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
@@ -45,6 +46,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - A waking is the gap between two night sleeps in the same night. It is worked out from them and never stored, so imported nights show them too.
 - The last wake-up isn't a waking: the parent tapped "Up for the day", or no night sleep follows. A feed during a sleep doesn't make one.
 - Adding a waking splits a sleep. The later part keeps the id, the mood and "Up for the day", because the estimate and alert that morning point to it. Notes stay with the first part.
+- An added waking is marked on the later part (`wakingAdded`), and estimates join it back first (`Wakings.asLogged`). So writing one down later can't move an estimate, an alert or a planned nap. Correcting or removing one that was logged as it happened changes the record, and estimates follow it.
 - Removing one joins the two sleeps and keeps both notes. Undo puts both back exactly, unless the night has changed since.
 - Estimates learn as they always have: only from time awake that begins between 6 AM and 8 PM, or after "Up for the day."
 - Never a score, target, average or "good night" label.

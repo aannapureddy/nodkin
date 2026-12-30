@@ -59,6 +59,7 @@ import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.Waking
 import app.nodkin.data.FeedChange
+import app.nodkin.data.MoveResult
 import app.nodkin.data.SaveResult
 import app.nodkin.ui.calendar.CalendarScreen
 import app.nodkin.ui.edit.EditScreen
@@ -290,8 +291,15 @@ private fun Screens(
         }
     }
 
-    fun removeWaking(waking: Waking) = model.removeWaking(waking) { joined ->
-        if (joined == null) {
+    fun moveWaking(waking: Waking, to: Gap, onResult: (Boolean) -> Unit) = model.moveWaking(waking, to) { result ->
+        if (result == MoveResult.NIGHT_CHANGED) tell(res.getString(R.string.night_changed))
+        onResult(result != MoveResult.OUTSIDE)
+    }
+
+    fun removeWaking(waking: Waking) = model.removeWaking(waking) { removed ->
+        // The Undo on screen always belongs to the latest removal.
+        snackbar.currentSnackbarData?.dismiss()
+        if (removed == null) {
             tell(res.getString(R.string.night_changed))
         } else {
             scope.launch {
@@ -300,7 +308,7 @@ private fun Screens(
                     actionLabel = res.getString(R.string.undo),
                     duration = SnackbarDuration.Long,
                 )
-                if (answer == SnackbarResult.ActionPerformed && !model.putBackWaking(waking, joined)) tell(res.getString(R.string.night_changed))
+                if (answer == SnackbarResult.ActionPerformed && !model.putBackWaking(removed)) tell(res.getString(R.string.night_changed))
             }
         }
     }
@@ -452,7 +460,7 @@ private fun Screens(
                         onOpenSleep = { if (it.isRunning) openTimer() else stack.add(EditSleep(it.id)) },
                         onOpenFeed = ::openFeed,
                         onAdd = { stack.add(EditSleep(null, it.from.toEpochMilli(), it.to.toEpochMilli())) },
-                        onMoveWaking = model::moveWaking,
+                        onMoveWaking = ::moveWaking,
                         onRemoveWaking = ::removeWaking,
                     )
                 }
@@ -487,7 +495,10 @@ private fun Screens(
                                 onProblem = { tell(res.getString(it)) },
                             )
                         },
-                        onCancel = ::back,
+                        onCancel = {
+                            back()
+                            imports.close()
+                        },
                     )
                 }
                 entry<EditBaby> {
