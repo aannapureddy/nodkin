@@ -8,6 +8,9 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -29,17 +32,21 @@ import app.nodkin.FreshApp
 import app.nodkin.NodkinApp
 import app.nodkin.core.sleep.SleepType
 import app.nodkin.data.Baby
+import app.nodkin.data.ImportRepository
 import app.nodkin.data.toEntity
 import app.nodkin.ui.NodkinUi
 import app.nodkin.ui.imports.ImportViewModel
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.TimeZone
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -89,6 +96,14 @@ class SetupTest {
 
     private lateinit var now: LocalDateTime
 
+    /** Holds the export back until [arrived]. */
+    private fun slowly(export: Uri, arrived: CountDownLatch): Uri = Uri.parse("content://test/slow.csv").also { slow ->
+        shadowOf(app.contentResolver).registerInputStreamSupplier(slow) {
+            arrived.await(20, TimeUnit.SECONDS)
+            checkNotNull(app.contentResolver.openInputStream(export))
+        }
+    }
+
     private fun export(): Uri {
         fun text(at: LocalDateTime) = at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
         fun row(from: LocalDateTime, minutes: Long) = "\"Sleep\",\"${text(from)}\",\"${text(from.plusMinutes(minutes))}\",\"%02d:%02d\",,,,,".format(minutes / 60, minutes % 60)
@@ -108,8 +123,9 @@ class SetupTest {
         now = LocalDateTime.ofInstant(real, zone)
     }
 
+    private var shared by mutableStateOf<Uri?>(null)
     private val screen: @Composable () -> Unit = {
-        CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) { NodkinUi(null, {}, null, {}) }
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) { NodkinUi(shared, { shared = null }, null, {}) }
     }
     private val born get() = now.toLocalDate().minusWeeks(12)
 
@@ -227,12 +243,8 @@ class SetupTest {
     @Test
     fun `a file that opens slowly never brings back details corrected since`() {
         val export = export()
-        val slow = Uri.parse("content://test/slow.csv")
         val arrived = CountDownLatch(1)
-        shadowOf(app.contentResolver).registerInputStreamSupplier(slow) {
-            arrived.await(20, TimeUnit.SECONDS)
-            checkNotNull(app.contentResolver.openInputStream(export))
-        }
+        val slow = slowly(export, arrived)
         compose.setContent(screen)
         enterDetails("Tset")
         picked = slow
@@ -257,12 +269,8 @@ class SetupTest {
     @Test
     fun `a file still being read is dropped when the parent goes back`() {
         val export = export()
-        val slow = Uri.parse("content://test/slow.csv")
         val arrived = CountDownLatch(1)
-        shadowOf(app.contentResolver).registerInputStreamSupplier(slow) {
-            arrived.await(20, TimeUnit.SECONDS)
-            checkNotNull(app.contentResolver.openInputStream(export))
-        }
+        val slow = slowly(export, arrived)
         compose.setContent(screen)
         enterDetails()
         picked = slow
@@ -302,7 +310,69 @@ class SetupTest {
     }
 
     @Test
+    fun `a file shared before setup still opens after setup's own import`() {
+        val export = export()
+        val arrived = CountDownLatch(1)
+        shared = slowly(file("other.csv", OTHER), arrived)
+        compose.setContent(screen)
+        enterDetails()
+        picked = export
+        tap("Import from Huckleberry")
+        wait("Import 2 sleeps")
+        tap("Import 2 sleeps")
+        wait("Imported 2 sleeps")
+        assertEquals(true, shows("Start nap"))
+        arrived.countDown()
+        wait("Import 1 sleep")
+        back()
+        wait("Start nap")
+        letItFinish()
+        assertNull("Back closes it too", ViewModelProvider(compose.activity)[ImportViewModel::class.java].preview)
+    }
+
+    private fun waitFor(done: () -> Boolean) = compose.waitUntil(10_000) {
+        compose.waitForIdle()
+        done()
+    }
+
+    @Test
+    fun `finishing an import leaves a file opened meanwhile alone`() {
+        compose.setContent {}
+        val refreshed = CompletableDeferred<Unit>()
+        val model = ImportViewModel(app, ImportRepository(app.db, Clock.systemUTC()) { refreshed.await() })
+        val first = export()
+        val second = file("other.csv", OTHER)
+        var saved = 0
+        compose.runOnUiThread { model.open(first, Baby("Testbaby", born), onReady = {}, onProblem = {}) }
+        waitFor { model.preview?.sleeps?.sleeps?.size == 2 }
+        compose.runOnUiThread { model.save(onDone = { sleeps, _ -> saved = sleeps }, onProblem = {}) }
+        waitFor { sleeps().size == 2 }
+        compose.runOnUiThread { model.open(second, onReady = {}, onProblem = {}) }
+        waitFor { model.preview?.sleeps?.sleeps?.size == 1 }
+        refreshed.complete(Unit)
+        waitFor { saved == 2 }
+        assertEquals("the second file", 1, model.preview?.sleeps?.sleeps?.size)
+    }
+
+    @Test
+    fun `opening a second file replaces one still being read`() {
+        compose.setContent {}
+        val model = ImportViewModel(app)
+        val arrived = CountDownLatch(1)
+        val slow = slowly(export(), arrived)
+        compose.runOnUiThread {
+            model.open(slow, onReady = {}, onProblem = {})
+            model.open(file("other.csv", OTHER), onReady = {}, onProblem = {})
+        }
+        waitFor { model.preview != null }
+        arrived.countDown()
+        letItFinish()
+        assertEquals(1, model.preview?.sleeps?.sleeps?.size)
+    }
+
+    @Test
     fun `closing right after a change leaves no preview`() {
+        compose.setContent {}
         val model = ViewModelProvider(compose.activity)[ImportViewModel::class.java]
         val export = export()
         val details = Baby("Testbaby", born, usualBedtime = now.toLocalTime().minusMinutes(100))
@@ -312,11 +382,20 @@ class SetupTest {
             model.preview != null
         }
         assertEquals("the bedtime typed in setup counts", true, checkNotNull(model.preview).sleeps.sleeps.any { it.type == SleepType.NIGHT })
+        val before = model.preview
+        compose.runOnUiThread { model.setZone(ZoneId.systemDefault()) }
+        waitFor { model.preview !== before }
+        assertEquals("also after a change", true, checkNotNull(model.preview).sleeps.sleeps.any { it.type == SleepType.NIGHT })
         compose.runOnUiThread {
             model.setZone(ZoneOffset.UTC)
             model.close()
         }
         letItFinish()
         assertNull(model.preview)
+    }
+
+    private companion object {
+        /** One sleep, long before the ones in the other file. */
+        const val OTHER = "Type,Start,End,Duration\nSleep,2026-01-05 10:00,2026-01-05 11:00,01:00"
     }
 }
