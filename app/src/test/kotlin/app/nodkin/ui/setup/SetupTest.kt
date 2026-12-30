@@ -99,11 +99,11 @@ class SetupTest {
         )
     }
 
-    /** It is early afternoon in this zone whenever this runs, so there is a nap to estimate. */
+    /** It is about 2 PM in this zone whenever this runs, so there is a nap to estimate and both sleeps are clear of noon. */
     @Before
     fun makeItAfternoon() {
         val real = Instant.now()
-        val zone = ZoneOffset.ofHours((13 - real.atZone(ZoneOffset.UTC).hour).let { if (it < -11) it + 24 else it })
+        val zone = ZoneOffset.ofHours((14 - real.atZone(ZoneOffset.UTC).hour).let { if (it < -11) it + 24 else it })
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
         now = LocalDateTime.ofInstant(real, zone)
     }
