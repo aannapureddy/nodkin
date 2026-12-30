@@ -13,8 +13,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,9 +25,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedRules
 import app.nodkin.core.feed.Side
@@ -174,7 +179,7 @@ class CalendarViewTest {
     }
 
     @Test
-    fun `a past nap isn't offered where her own bedtime makes it a night`() {
+    fun `a past nap goes by her own bedtime`() {
         val now = at("07T20:30")
         val sleeps = listOf(lastNight, sleep("07T06:55", "07T18:40", SleepType.NAP))
         val baby = Baby("Testbaby", monday.minusMonths(6), usualBedtime = LocalTime.of(19, 0))
@@ -188,8 +193,42 @@ class CalendarViewTest {
             }
         }
         compose.onNodeWithText("Add a past nap").performClick()
-        // The longest stretch is 6:40 to 8 PM, but a sleep from 6:30 PM on is a night.
-        assertEquals(Gap(at("07T20:00"), at("07T20:30")), added)
+        // 6:40 to 8 PM would be daytime, but a sleep from 6:30 PM on is a night, so all of 6:40 to 8:30 counts.
+        assertEquals(Gap(at("07T19:20"), at("07T19:50")), added)
+    }
+
+    @Test
+    fun `with little room the button floats, and the end of the day can be scrolled clear of it`() {
+        val height = mutableStateOf(300.dp)
+        val sleeps = listOf(lastNight)
+        val feed = FeedRules.typed("late", at("08T05:50"), zone, Duration.ofMinutes(9), Duration.ZERO, Side.LEFT, at("20T12:00"))
+        val pages = CalendarPages(sleeps, zone, null, at("08T05:58"))
+        var added = 0
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    Box(Modifier.height(height.value).width(360.dp)) {
+                        DayView(pages.page(monday), true, sleeps, listOf(feed), null, at("08T05:58"), {}, {}, { added++ })
+                    }
+                }
+            }
+        }
+        val plus = compose.onNodeWithContentDescription("Add a past nap").getBoundsInRoot()
+        assertEquals(listOf(312.dp, 252.dp, 360.dp, 300.dp), listOf(plus.left, plus.top, plus.right, plus.bottom))
+        compose.onNodeWithContentDescription("Add a past nap").performClick()
+        assertEquals(1, added)
+        compose.onNode(hasScrollAction()).performTouchInput { repeat(20) { swipeUp() } }
+        val last = compose.onNodeWithContentDescription("5:50 AM, left 9 minutes").getBoundsInRoot()
+        assertTrue("$last above $plus", last.bottom <= plus.top)
+        height.value = 400.dp
+        val wide = compose.onNodeWithText("Add a past nap").getBoundsInRoot()
+        assertTrue("$wide", wide.height >= 48.dp && wide.bottom == 400.dp)
+    }
+
+    @Test
+    fun `with nothing to add the button says so`() {
+        show(listOf(sleep("06T20:00", null, SleepType.NIGHT)), "07T07:30")
+        compose.onNodeWithText("Add a past nap").assertIsNotEnabled()
     }
 
     @Test

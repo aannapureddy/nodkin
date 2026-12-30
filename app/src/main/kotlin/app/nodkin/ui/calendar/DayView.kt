@@ -88,6 +88,10 @@ private val TappableHeight = 40.dp
 /** About 10 minutes. Anything shorter has no room for text, but can still be tapped. */
 private val LowestLabel = 12.dp
 
+/** With less than this for the totals and the day, "Add a past nap" is a "+" over the day. */
+private val RoomForButton = 400.dp
+private val PlusSize = 48.dp
+
 internal fun heightOf(length: Duration): Dp = HourHeight * (length.toMillis() / 3_600_000f)
 
 /** One day from one morning to the next. Tap a sleep to edit it, or an empty stretch to add one. */
@@ -117,74 +121,81 @@ fun DayView(
 
     val gaps = day.gaps(parts, now).filter { gap -> wakings.none { it.from < gap.to && it.to > gap.from } }
     val pastNap = stringResource(R.string.add_past_nap)
-    val addPastNap = { onAdd(Day.suggestNap(gaps, day.date, day.zone, prediction?.baby?.usualBedtime, now)) }
+    val missing = Day.suggestNap(gaps, day.date, day.zone, prediction?.baby?.usualBedtime)
+    val addPastNap = { missing?.let(onAdd) ?: Unit }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
-            Totals(day, isToday, sleeps, parts.isEmpty(), filter, now, Modifier.weight(1f))
-            beside()
-        }
-        // Room on the right for the feeds.
-        val end = if (feeds == null) 0.dp else FeedLaneWidth + 10.dp
-        if (feeds != null && headings) {
-            Row(Modifier.fillMaxWidth().padding(start = LabelWidth, bottom = 8.dp)) {
-                Text(stringResource(R.string.lane_sleep), Modifier.weight(1f), style = NodkinText.Small, color = NodkinColors.Sleep)
-                Text(stringResource(R.string.feeds), Modifier.width(FeedLaneWidth), style = NodkinText.Small, color = NodkinColors.Feed, textAlign = TextAlign.Center)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Split screen or large text can leave no room for a row of its own.
+        val floating = maxHeight < RoomForButton
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+                Totals(day, isToday, sleeps, parts.isEmpty(), filter, now, Modifier.weight(1f))
+                beside()
             }
-        }
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val scroll = rememberScrollState()
-            val density = LocalDensity.current
-            val view = maxHeight
-            LaunchedEffect(day.date, day.start) {
-                // Open on the morning, or on the present once it is after midnight.
-                val afterMidnight = isToday && now.atZone(day.zone).toLocalDate() > day.date
-                val focus = if (afterMidnight) heightOf(Duration.between(day.start, now)) - view * 0.75f else 0.dp
-                scroll.scrollTo(with(density) { focus.coerceAtLeast(0.dp).roundToPx() })
-            }
-            Box(
-                Modifier.fillMaxWidth().verticalScroll(scroll).height(heightOf(Duration.between(day.start, day.end)) + 24.dp),
-            ) {
-                Hours(day)
-                gaps.forEach { gap -> GapArea(day, gap, end, onAdd) }
-                planned.forEachIndexed { index, nap -> PlannedNapBlock(day, nap, end, isNext = index == 0) }
-                if (isToday && filter.nights) prediction?.bedtime(now)?.let { PlannedBedtime(day, it, minute, end) }
-                // Before the current time, which covers it when they are close.
-                day.midnight?.let { NewDate(day, it) }
-                // Behind the sleeps, so it never crosses the text of one that is running.
-                if (isToday) NowLine(day, now)
-                parts.forEachIndexed { index, part ->
-                    if (!filter.shows(part.sleep.type)) return@forEachIndexed
-                    // Parts run newest first, so the one before this in the list comes after it in the day.
-                    // A wake-up or waking needs its own room below the sleep that ended with it.
-                    val room = if (part.to == day.woke || wakings.any { it.from == part.to }) part.to else parts.getOrNull(index - 1)?.from ?: day.end
-                    SleepBlock(day, part, room, end) { onOpenSleep(part.sleep) }
+            // Room on the right for the feeds.
+            val end = if (feeds == null) 0.dp else FeedLaneWidth + 10.dp
+            if (feeds != null && headings) {
+                Row(Modifier.fillMaxWidth().padding(start = LabelWidth, bottom = 8.dp)) {
+                    Text(stringResource(R.string.lane_sleep), Modifier.weight(1f), style = NodkinText.Small, color = NodkinColors.Sleep)
+                    Text(stringResource(R.string.feeds), Modifier.width(FeedLaneWidth), style = NodkinText.Small, color = NodkinColors.Feed, textAlign = TextAlign.Center)
                 }
-                // Over the sleeps, which would hide them.
-                day.woke?.let { WakeUp(day, it, end) }
-                day.midnight?.let {
-                    HorizontalDivider(Modifier.offset(y = heightOf(Duration.between(day.start, it)) - 1.dp), thickness = 2.dp, color = NodkinColors.Text)
-                }
-                // Over the midnight line, which would cross the text.
-                wakings.forEach { WakingArea(day, it, now, end) { onOpenWaking(it) } }
-                feeds?.let { FeedLane(day, it, now, onOpenFeed) }
             }
-            // A short window has no room for a row of its own.
-            if (!headings) {
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val scroll = rememberScrollState()
+                val density = LocalDensity.current
+                val view = maxHeight
+                LaunchedEffect(day.date, day.start) {
+                    // Open on the morning, or on the present once it is after midnight.
+                    val afterMidnight = isToday && now.atZone(day.zone).toLocalDate() > day.date
+                    val focus = if (afterMidnight) heightOf(Duration.between(day.start, now)) - view * 0.75f else 0.dp
+                    scroll.scrollTo(with(density) { focus.coerceAtLeast(0.dp).roundToPx() })
+                }
+                // Enough below the day to scroll a feed at its very end clear of the "+".
+                Box(
+                    Modifier.fillMaxWidth().verticalScroll(scroll).height(heightOf(Duration.between(day.start, day.end)) + if (floating) PlusSize * 2 else 24.dp),
+                ) {
+                    Hours(day)
+                    gaps.forEach { gap -> GapArea(day, gap, end, onAdd) }
+                    planned.forEachIndexed { index, nap -> PlannedNapBlock(day, nap, end, isNext = index == 0) }
+                    if (isToday && filter.nights) prediction?.bedtime(now)?.let { PlannedBedtime(day, it, minute, end) }
+                    // Before the current time, which covers it when they are close.
+                    day.midnight?.let { NewDate(day, it) }
+                    // Behind the sleeps, so it never crosses the text of one that is running.
+                    if (isToday) NowLine(day, now)
+                    parts.forEachIndexed { index, part ->
+                        if (!filter.shows(part.sleep.type)) return@forEachIndexed
+                        // Parts run newest first, so the one before this in the list comes after it in the day.
+                        // A wake-up or waking needs its own room below the sleep that ended with it.
+                        val room = if (part.to == day.woke || wakings.any { it.from == part.to }) part.to else parts.getOrNull(index - 1)?.from ?: day.end
+                        SleepBlock(day, part, room, end) { onOpenSleep(part.sleep) }
+                    }
+                    // Over the sleeps, which would hide them.
+                    day.woke?.let { WakeUp(day, it, end) }
+                    day.midnight?.let {
+                        HorizontalDivider(Modifier.offset(y = heightOf(Duration.between(day.start, it)) - 1.dp), thickness = 2.dp, color = NodkinColors.Text)
+                    }
+                    // Over the midnight line, which would cross the text.
+                    wakings.forEach { WakingArea(day, it, now, end) { onOpenWaking(it) } }
+                    feeds?.let { FeedLane(day, it, now, onOpenFeed) }
+                }
+                if (floating) {
+                    TextButton(
+                        addPastNap,
+                        Modifier.align(Alignment.BottomEnd).size(PlusSize).semantics { contentDescription = pastNap },
+                        enabled = missing != null,
+                        colors = ButtonDefaults.textButtonColors(containerColor = NodkinColors.Panel, contentColor = NodkinColors.Sleep),
+                        contentPadding = PaddingValues(0.dp),
+                    ) { Text("+", style = NodkinText.BodyBold) }
+                }
+            }
+            if (!floating) {
                 TextButton(
                     addPastNap,
-                    Modifier.align(Alignment.BottomEnd).size(48.dp).semantics { contentDescription = pastNap },
-                    colors = ButtonDefaults.textButtonColors(containerColor = NodkinColors.Panel, contentColor = NodkinColors.Sleep),
-                    contentPadding = PaddingValues(0.dp),
-                ) { Text("+", style = NodkinText.BodyBold) }
+                    Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
+                    enabled = missing != null,
+                    colors = ButtonDefaults.textButtonColors(contentColor = NodkinColors.Sleep),
+                ) { Text(pastNap, style = NodkinText.Body) }
             }
-        }
-        if (headings) {
-            TextButton(
-                addPastNap,
-                Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = NodkinColors.Sleep),
-            ) { Text(pastNap, style = NodkinText.Body) }
         }
     }
 }

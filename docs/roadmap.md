@@ -57,7 +57,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 ## The day's plan and past naps
 
 - Each planned nap builds on the ones before it, so only the next one is "Likely". The rest say "Rough guess", drawn and spoken.
-- "Add a past nap" offers half an hour in the middle of the longest daytime stretch with nothing logged on the day shown. The parent changes the times before saving. In a short window the button is a "+" over the corner of the day.
+- "Add a past nap" offers half an hour in the middle of the longest daytime stretch with nothing logged on the day shown. The parent changes the times before saving. It never offers a time outside the day shown or over a sleep. With little room, as in split screen, the button is a "+" over the corner of the day.
 
 ## Growing into the next age
 

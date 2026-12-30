@@ -5,7 +5,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 
 /** The part of a sleep that falls on one day. The sleep itself stays whole. */
 data class DayPart(val sleep: Sleep, val from: Instant, val to: Instant) {
@@ -61,16 +60,19 @@ data class Day(val date: LocalDate, val zone: ZoneId) : Stretch {
 
         /**
          * The times to offer for a nap that was forgotten on [date]: the middle of the longest daytime
-         * stretch with nothing logged, because that is where one is most likely missing. With no such
-         * stretch, the half hour before [now].
+         * stretch with nothing logged, because that is where one is most likely missing. Without half an
+         * hour of that it is the longest stretch of any kind, and null when the baby slept all along. Always inside
+         * [gaps], so never in the future, on another page or over a sleep.
          */
-        fun suggestNap(gaps: List<Gap>, date: LocalDate, zone: ZoneId, usualBedtime: LocalTime?, now: Instant): Gap {
+        fun suggestNap(gaps: List<Gap>, date: LocalDate, zone: ZoneId, usualBedtime: LocalTime?): Gap? {
             val morning = date.atTime(SleepType.NIGHT_ENDS).atZone(zone).toInstant()
             val evening = date.atTime(SleepType.NIGHT_STARTS).atZone(zone).toInstant()
-            val longest = gaps.map { Gap(maxOf(it.from, morning), minOf(it.to, evening)) }.filter { it.to > it.from }.maxByOrNull { Duration.between(it.from, it.to) }
-            val offered = longest?.let { suggest(it, it.from.plus(Duration.between(it.from, it.to).minus(SuggestedNap).dividedBy(2))) }
-            return offered?.takeIf { SleepType.guess(it.from, zone, usualBedtime) == SleepType.NAP }
-                ?: now.truncatedTo(ChronoUnit.MINUTES).let { Gap(it.minus(SuggestedNap), it) }
+            // With an early bedtime of her own, a sleep is called a night before 8 PM.
+            val night = usualBedtime?.takeIf { it >= LocalTime.NOON }?.let { date.atTime(it).atZone(zone).toInstant().minusSeconds(SleepType.BEFORE_BEDTIME_SECONDS.toLong()) }
+            val dayEnds = if (night == null) evening else minOf(evening, night)
+            val daytime = gaps.map { Gap(maxOf(it.from, morning), minOf(it.to, dayEnds)) }.filter { Duration.between(it.from, it.to) >= SuggestedNap }
+            val longest = daytime.ifEmpty { gaps }.maxByOrNull { Duration.between(it.from, it.to) } ?: return null
+            return suggest(longest, longest.from.plus(Duration.between(longest.from, longest.to).minus(SuggestedNap).dividedBy(2)))
         }
     }
 }
