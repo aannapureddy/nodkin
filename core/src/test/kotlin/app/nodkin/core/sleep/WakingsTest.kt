@@ -232,6 +232,11 @@ class WakingsTest {
         assertEquals("the date is a day earlier there", listOf(8, 8), listOf(first, second).map { it.start.atZone(it.startZone).dayOfMonth })
         assertEquals(1, Wakings.among(listOf(first, second)).size)
         checkEachNight("Tokyo to Honolulu", listOf(listOf(first, second)), honolulu)
+        // Landed in Paris at 12:25 PM, asleep again until 4 PM, and to bed at 8 PM.
+        val paris = ZoneId.of("Europe/Paris")
+        val (before, after) = nightIn(zone, monday, listOf("21:30" to "03:00", "03:25" to "07:00"))
+        val home = nightIn(paris, monday.plusDays(1), listOf("20:00" to "06:30"))
+        checkEachNight("Los Angeles to Paris", listOf(listOf(before, after.copy(startZone = paris, endZone = paris)), home), paris)
     }
 
     @Test
@@ -246,10 +251,30 @@ class WakingsTest {
     fun `a bedtime soon after landing isn't more of the night on the plane`() {
         // 7 AM in Los Angeles is 4 PM in Paris. Bedtime at 8 PM there is still morning in Los Angeles.
         val paris = ZoneId.of("Europe/Paris")
-        val onPlane = nightIn(zone, monday, listOf("21:30" to "07:00"))
         val home = nightIn(paris, monday.plusDays(1), listOf("20:00" to "06:30"))
-        for (viewed in listOf(paris, zone)) checkEachNight("Los Angeles to Paris, seen from $viewed", listOf(onPlane, home), viewed)
-        assertEquals("the landing is a wake-up", onPlane.single().end, morningWakeUp(onPlane + home, monday.plusDays(1), paris))
+        for (parts in listOf(listOf("21:30" to "07:00"), listOf("21:30" to "03:00", "03:25" to "07:00"), listOf("21:30" to "01:00", "01:20" to "05:00", "05:30" to "07:00"))) {
+            val onPlane = nightIn(zone, monday, parts)
+            for (viewed in listOf(paris, zone)) checkEachNight("Los Angeles to Paris, seen from $viewed", listOf(onPlane, home), viewed)
+            assertEquals("the landing is a wake-up", onPlane.last().end, morningWakeUp(onPlane + home, monday.plusDays(1), paris))
+        }
+    }
+
+    @Test
+    fun `a night still going on after landing counts once, where it is drawn`() {
+        // Asleep since 8:30 PM in Paris, which was 11:30 AM in Los Angeles, where it is now 1:30 PM.
+        val paris = ZoneId.of("Europe/Paris")
+        val running = nightIn(paris, monday, listOf("20:30" to "06:30")).single().copy(end = null, endZone = null)
+        val pages = CalendarPages(listOf(running), zone, null, at("07T13:30"))
+        val counted = (-2L..3L).map { pages.page(monday.plusDays(it)) }.filter { it.nights(listOf(running), at("07T13:30")).isNotEmpty() }
+        assertEquals(listOf(monday), counted.map { it.date })
+        // After the night before, which ended at 9:30 PM here, today's page runs until 9 PM and tomorrow's would start at 6 AM.
+        val two = nightIn(paris, monday.minusDays(1), listOf("20:30" to "06:30")) + running
+        val both = CalendarPages(two, zone, null, at("07T13:30"))
+        assertEquals(listOf(600L, 120L), (-3L..3L).flatMap { both.page(monday.plusDays(it)).nights(two, at("07T13:30")) }.map { it.asleep.toMinutes() })
+        // Asleep again since 5:05 AM, after a night whose beginning wasn't logged.
+        val again = night("08T05:05", null)
+        val morning = CalendarPages(listOf(again), zone, LocalTime.of(6, 0), at("08T05:30"))
+        assertEquals(listOf(monday), (-2L..3L).map { morning.page(monday.plusDays(it)) }.filter { it.nights(listOf(again), at("08T05:30")).isNotEmpty() }.map { it.date })
     }
 
     @Test
