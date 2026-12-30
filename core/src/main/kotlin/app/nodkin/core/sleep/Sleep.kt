@@ -95,7 +95,7 @@ data class Sleep(
     fun clockLength(now: Instant): Duration = clockLength(start, end ?: now)
 
     /** True when a running sleep is long enough to ask whether it is still going. */
-    fun isUnusuallyLong(now: Instant): Boolean = isRunning && length(now) >= askAfter(typeForEstimates)
+    fun isUnusuallyLong(now: Instant): Boolean = isRunning && length(now) >= askAfter(type)
 
     companion object {
         fun askAfter(type: SleepType): Duration = when (type) {

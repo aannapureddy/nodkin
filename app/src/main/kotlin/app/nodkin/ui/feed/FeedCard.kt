@@ -138,7 +138,7 @@ private fun Running(feed: Feed, feeds: FeedsState, now: Instant, actions: FeedAc
         48.sp,
         Modifier.clickable(role = Role.Button) { actions.onOpen(feed) }.heightIn(min = 56.dp),
     )
-    // The side being timed is shown above. It isn't always the newest: a feed with only a side can start after it.
+    // The side being timed is shown above.
     val rows = LastSides.of(feeds.recent, 3, now)
     val timed = rows.indexOfFirst { it.feed.id == feed.id }
     val before = rows.filterIndexed { index, _ -> index != timed }

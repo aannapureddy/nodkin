@@ -123,9 +123,9 @@ sealed interface SideRow {
 }
 
 object LastSides {
-    /** The last [count] sides, newest first. Each side appears once per feed, however often it was switched. */
+    /** The last [count] sides, the one that ended last first. A running feed hasn't ended, so it leads. Each side appears once per feed, however often it was switched. */
     fun of(feeds: List<Feed>, count: Int, now: Instant): List<SideRow> {
-        val newest = feeds.filter { it.kind == FeedKind.BREAST }.sortedByDescending { it.start }
+        val newest = feeds.filter { it.kind == FeedKind.BREAST }.sortedWith(compareByDescending<Feed> { ended(it, now) }.thenByDescending { it.start })
         val rows = mutableListOf<SideRow>()
         if (newest.isNotEmpty() && sides(newest.first(), now).isEmpty()) rows += SideRow.SideNotRecorded(newest.first())
         var found = 0
@@ -138,6 +138,9 @@ object LastSides {
         }
         return rows
     }
+
+    /** Some imported feeds have minutes but no end, and one with only a side is over as it starts. */
+    private fun ended(feed: Feed, now: Instant): Instant = if (feed.isRunning) Instant.MAX else feed.end ?: feed.start.plus(feed.total(now))
 
     /** The sides of one feed, last used first. Empty when no side was recorded. */
     fun sides(feed: Feed, now: Instant): List<SideRow> {

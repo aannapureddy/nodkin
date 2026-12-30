@@ -99,7 +99,7 @@ fun TimerScreen(
             BigNumber(words.stopwatch(length), words.spokenLength(length), NodkinColors.Sleep, 112.sp)
             Spacer(Modifier.height(24.dp))
 
-            val threshold = Sleep.askAfter(running.typeForEstimates)
+            val threshold = Sleep.askAfter(running.type)
             if (running.isUnusuallyLong(now) && length >= Duration.ofHours(askedAtHours) + threshold) {
                 StillAsleep(words.length(length), onYes = { askedAtHours = length.toHours() }, onSetWakeTime)
                 Spacer(Modifier.height(24.dp))

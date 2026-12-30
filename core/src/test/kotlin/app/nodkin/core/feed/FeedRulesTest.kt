@@ -71,6 +71,24 @@ class FeedRulesTest {
     }
 
     @Test
+    fun `the side that ended last leads`() {
+        // Left was timed from 13:25 to 14:00. Right was added at 13:30, with only the side.
+        val left = breast("13:25", 35, 0)
+        val right = breast("13:30", 0, 0, Side.RIGHT)
+        assertEquals(listOf(Side.LEFT, Side.RIGHT), LastSides.of(listOf(left, right), 3, now).map { (it as SideRow.Known).side })
+        val later = breast("14:01", 0, 0, Side.RIGHT)
+        assertEquals(listOf(Side.RIGHT, Side.LEFT), LastSides.of(listOf(left, later), 3, now).map { (it as SideRow.Known).side })
+        val noEnd = left.copy(end = null)
+        assertEquals("an import without an end", listOf(noEnd, right), LastSides.of(listOf(right, noEnd), 3, now).map { it.feed })
+        val running = FeedTimer.start("r", Side.LEFT, at("13:20"), zone)
+        assertEquals("running", listOf(running, left, right), LastSides.of(listOf(left, right, running), 3, now).map { it.feed })
+        val paused = FeedTimer.pause(running, at("13:22"))
+        assertEquals("paused before the others ended", listOf(paused, left, right), LastSides.of(listOf(left, right, paused), 3, now).map { it.feed })
+        val sameEnd = breast("13:50", 10, 0)
+        assertEquals("a tie goes to the later start", listOf(sameEnd, left), LastSides.of(listOf(left, sameEnd), 3, now).map { it.feed })
+    }
+
+    @Test
     fun `a side is enough, and it counts as one of the last three`() {
         val right = breast("13:00", 0, 0, Side.RIGHT)
         assertNull(FeedRules.check(right, null, emptyList(), now))

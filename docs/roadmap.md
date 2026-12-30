@@ -16,6 +16,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.13.0 | The nap range is as wide as its record says it should be | Done |
 | 0.14.0 | Night wakings: shown, added, changed and removed | Done |
 | 0.15.0 | Estimates move gradually into the next age over two weeks | Done |
+| 0.15.1 | "Still asleep?" waits 14 hours for anything labeled night. Home leads with the side that ended last | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## How calendar days work
