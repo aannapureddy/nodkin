@@ -19,9 +19,13 @@ data class BedtimeEstimate(
     val from: Instant get() = at.minus(EitherSide)
     val to: Instant get() = at.plus(EitherSide)
 
+    /** Hours later it says nothing any more: the night went unlogged, and by morning it would be wrong. */
+    fun isOver(now: Instant): Boolean = now >= at.plus(Lasts)
+
     companion object {
         /** The range, and how far a wake-up can move the estimate from the usual bedtime. */
         val EitherSide: Duration = Duration.ofMinutes(30)
+        private val Lasts = Duration.ofHours(6)
     }
 }
 

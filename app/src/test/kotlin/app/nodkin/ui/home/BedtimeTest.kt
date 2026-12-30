@@ -73,6 +73,8 @@ class BedtimeTest {
         compose.onNodeWithText("recent bedtimes", substring = true).assertDoesNotExist()
         now.value = at("10T22:31")
         compose.onNodeWithText("Bedtime, any time now").assertExists()
+        now.value = at("11T04:00")
+        compose.onNodeWithText("Bedtime, any time now").assertDoesNotExist()
     }
 
     @Test
@@ -85,6 +87,34 @@ class BedtimeTest {
         compose.onNodeWithText("Bedtime 9:15 to 10:15 PM").assertExists()
         now.value = at("10T22:16")
         compose.onNodeWithText("Bedtime, any time now").assertExists()
+    }
+
+    @Test
+    fun `gone by morning when the night wasn't logged`() {
+        val last = sleep("10T19:40", "10T20:25")
+        val prediction = prediction(last)
+        now.value = at("11T03:44")
+        val day = mutableStateOf(false)
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    val pages = CalendarPages(nights + last, zone, null, now.value)
+                    if (day.value) {
+                        Box(Modifier.height(560.dp)) { DayView(pages.page(pages.today), true, nights + last, null, prediction, now.value, {}, {}, {}) }
+                    } else {
+                        Column { NextNap(prediction.outlook, prediction.bedtime, AlertSettings(), now.value, {}, {}) }
+                    }
+                }
+            }
+        }
+        fun shown() = compose.onAllNodesWithText("edtime", substring = true).fetchSemanticsNodes().size
+        assertEquals("the estimate and its reason", 2, shown())
+        day.value = true
+        assertEquals(1, shown())
+        now.value = at("11T03:45")
+        assertEquals(0, shown())
+        day.value = false
+        assertEquals(0, shown())
     }
 
     @Test
