@@ -46,8 +46,10 @@
     <string name="alert_at">Alert %1$s</string>
     <string name="alert_blocked">Alerts blocked</string>
     <string name="next_nap_passed">Nap was likely %1$s</string>
-    <string name="bedtime_next">Bedtime next</string>
-    <string name="around">around %1$s</string>
+    <string name="bedtime_range">Bedtime %1$s</string>
+    <string name="bedtime_now">Bedtime, any time now</string>
+    <string name="based_on_recent_bedtimes">Based on recent bedtimes and the last wake-up.</string>
+    <string name="based_on_set_bedtime">Based on your set bedtime and the last wake-up.</string>
     <string name="based_on_age">Based on age.</string>
     <string name="based_on_manual">Based on the wake window you set.</string>
     <plurals name="based_on_naps">
@@ -135,6 +137,7 @@
     </plurals>
     <string name="feeds_together_spoken" tools:ignore="PluralsCandidate">%1$d feeds from %2$s</string>
     <string name="close">Close</string>
+    <string name="bedtime_around">Bedtime around %1$s</string>
     <string name="likely_around">Likely around %1$s</string>
 
     <!-- Import -->
@@ -458,6 +461,10 @@
     <string name="wake_window_why">How long your baby stays awake between sleeps</string>
     <string name="automatic">Automatic</string>
     <string name="my_own">My own</string>
+    <string name="usual_bedtime_title">Usual bedtime</string>
+    <string name="usual_bedtime_why">When your baby usually goes to sleep for the night</string>
+    <string name="recent_bedtimes">Recent bedtimes: around %1$s</string>
+    <string name="bedtime_unknown">Log 3 nights to see a bedtime estimate.</string>
     <string name="shorter">5 minutes shorter</string>
     <string name="longer">5 minutes longer</string>
     <string name="your_data">Your data</string>

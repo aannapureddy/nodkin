@@ -14,6 +14,8 @@ class DayPlanner(private val baby: BabyFacts, private val config: PredictionConf
     fun restOfDay(sleeps: List<Sleep>, now: Instant): List<PlannedNap> {
         val predictor = Predictor(baby, config)
         val history = predictor.periods(sleeps)
+        val evenings = Evenings(sleeps)
+        val bedtime = predictor.bedtime(sleeps)?.at
         val length = usualLength(sleeps, now)
         val planned = mutableListOf<PlannedNap>()
         var outlook = predictor.outlook(sleeps)
@@ -22,11 +24,13 @@ class DayPlanner(private val baby: BabyFacts, private val config: PredictionConf
             val at = maxOf(outlook.at, now)
             val zone = outlook.after.endZone ?: outlook.after.startZone
             val local = at.atZone(zone)
-            if (local.toLocalDate() != now.atZone(zone).toLocalDate() || local.toLocalTime() >= config.dayEnds) break
+            // Bedtime ends the plan. Without one, the evening does.
+            val over = if (bedtime != null) at >= bedtime.minus(config.bedtimeMargin) else local.toLocalDate() != now.atZone(zone).toLocalDate() || local.toLocalTime() >= config.dayEnds
+            if (over) break
             planned += PlannedNap(at, length)
             val woke = at.plus(length)
             val nap = Sleep("planned-${planned.size}", at, zone, woke, zone, SleepType.NAP)
-            outlook = predictor.after(nap, woke, history)
+            outlook = predictor.after(nap, woke, history, evenings)
         }
         return planned
     }

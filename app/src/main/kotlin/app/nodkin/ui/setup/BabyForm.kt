@@ -97,8 +97,8 @@ fun BabyForm(
                 DateField(stringResource(R.string.due_date), due, latest = null) { due = it }
                 Text(stringResource(R.string.due_date_why), style = NodkinText.Small, color = NodkinColors.Quiet)
             }
-            TimeField(stringResource(R.string.usual_wake), wake, LocalTime.of(7, 0)) { wake = it }
-            TimeField(stringResource(R.string.usual_bedtime), bedtime, LocalTime.of(19, 30)) { bedtime = it }
+            TimeField(stringResource(R.string.usual_wake), wake, LocalTime.of(7, 0), stringResource(R.string.not_set)) { wake = it }
+            TimeField(stringResource(R.string.usual_bedtime), bedtime, LocalTime.of(19, 30), stringResource(R.string.automatic)) { bedtime = it }
         }
         Column(
             Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -138,9 +138,9 @@ private fun DateField(label: String, value: LocalDate?, latest: LocalDate?, onCh
 }
 
 @Composable
-private fun TimeField(label: String, value: LocalTime?, suggested: LocalTime, onChange: (LocalTime?) -> Unit) {
+private fun TimeField(label: String, value: LocalTime?, suggested: LocalTime, empty: String, onChange: (LocalTime?) -> Unit) {
     var picking by remember { mutableStateOf(false) }
-    val text = value?.let { LocalTimeText.current.time(it) } ?: stringResource(R.string.not_set)
+    val text = value?.let { LocalTimeText.current.time(it) } ?: empty
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = NodkinText.Small, color = NodkinColors.Quiet)
         Row(verticalAlignment = Alignment.CenterVertically) {

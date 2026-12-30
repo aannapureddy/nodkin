@@ -50,16 +50,20 @@ class NapRecord(
     /** Leaves out the parent's own window, which says nothing about sleeps from before it was set. */
     private val automatic = Predictor(baby, config.copy(manualWindow = null))
 
-    /** Each waking once, oldest first. */
+    private val evenings = Evenings(sleeps)
+
+    /** Each waking once, oldest first. Those followed by bedtime are left out. */
     val scores: List<Score> = automatic.periods(sleeps).let { periods ->
         periods.mapIndexedNotNull { index, period ->
             if (period.woke < since || !believable(period)) return@mapIndexedNotNull null
+            val outlook = automatic.after(period.after, period.woke, periods.take(index), evenings)
+            // It says when the night began, not when the next nap did.
+            if (outlook is Outlook.Bedtime) return@mapIndexedNotNull null
             val estimate = shown[period.after.id]
             if (estimate != null) {
                 Score(period, estimate.napAt, estimate.ageOnlyAt, estimate.margin)
             } else {
-                val nap = automatic.after(period.after, period.woke, periods.take(index)) as? Outlook.Nap
-                nap?.let { Score(period, it.at, it.ageOnlyWindow?.let(it.woke::plus), null) }
+                (outlook as? Outlook.Nap)?.let { Score(period, it.at, it.ageOnlyWindow?.let(it.woke::plus), null) }
             }
         }
     }
