@@ -152,4 +152,21 @@ class SideOnlyFeedTest {
         compose.onNodeWithText("Left, 12 min", useUnmergedTree = true).assertExists()
         assertEquals("the running side isn't listed twice", false, says("in this feed"))
     }
+
+    @Test
+    fun `Home keeps the other side of the running feed`() {
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        fun ago(minutes: Long) = now.minus(Duration.ofMinutes(minutes))
+        val running = FeedTimer.time(FeedTimer.start("r", Side.LEFT, ago(35), zone), Side.RIGHT, ago(5))
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    FeedCard(FeedsState(running = running, recent = listOf(running)), now, FeedActions({}, { _, _ -> }, {}, {}, {}, {}))
+                }
+            }
+        }
+        compose.onNodeWithText("Left, 30 min", useUnmergedTree = true).assertExists()
+        assertEquals("the side being timed isn't listed twice", 1, compose.onAllNodesWithContentDescription("in this feed", substring = true).fetchSemanticsNodes().size)
+    }
 }
