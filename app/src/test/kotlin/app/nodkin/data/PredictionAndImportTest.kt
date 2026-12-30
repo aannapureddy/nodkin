@@ -238,6 +238,18 @@ class PredictionAndImportTest {
     }
 
     @Test
+    fun `a night waking from 13 months on never promises an estimate without a wake window`() = runTest {
+        val woke = LocalDate.of(2030, 5, 2).atTime(2, 0).atZone(zone).toInstant()
+        db.sleeps().put(Sleep("night", woke.minus(Duration.ofHours(4)), zone, woke, zone, SleepType.NIGHT).toEntity())
+        for ((born, promised) in listOf(LocalDate.of(2029, 1, 1) to false, LocalDate.of(2029, 12, 15) to true)) {
+            db.baby().put(Baby("Test", born).toEntity(now))
+            val outlook = checkNotNull(predictions.update()).outlook
+            assertTrue(outlook is Outlook.NightWaking)
+            assertEquals(promised, outlook.sleepMayBeMissing(woke.plus(Duration.ofHours(12))))
+        }
+    }
+
+    @Test
     fun `the range still updates each morning when a night is labelled only after stopping it`() = runTest {
         db.baby().put(Baby("Test", LocalDate.of(2029, 12, 15)).toEntity(now))
         val ranges = mutableListOf<Long>()

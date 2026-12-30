@@ -1,5 +1,6 @@
 package app.nodkin.core.predict
 
+import app.nodkin.core.sleep.LongestBelievableAwakeTime
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
 import app.nodkin.core.sleep.clockLength
@@ -36,7 +37,11 @@ sealed interface Outlook {
     data object NeedsManualWindow : Outlook
 
     /** Woke at night. No estimate until the parent says the baby is [up for the day][Sleep.upForDay]. */
-    data class NightWaking(val after: Sleep) : Outlook
+    data class NightWaking(
+        val after: Sleep,
+        /** False from 13 months on without a wake window of the parent's own: then no waking gets an estimate. */
+        val hasWindow: Boolean = true,
+    ) : Outlook
 
     /** Bedtime comes next, not another nap. */
     data class Bedtime(val after: Sleep, val woke: Instant, val estimate: BedtimeEstimate) : Outlook
@@ -55,6 +60,20 @@ sealed interface Outlook {
         /** Never before the baby woke, which only a very short window of the parent's own could cause. */
         val from: Instant get() = maxOf(woke, at.minus(margin))
         val to: Instant get() = at.plus(margin)
+    }
+
+    /**
+     * Whether there is no estimate any more only because the last wake-up is too long ago, so a sleep
+     * since then was probably not logged. Never where adding one wouldn't bring an estimate.
+     */
+    fun sleepMayBeMissing(now: Instant): Boolean {
+        val woke = when (this) {
+            is Nap -> woke
+            is Bedtime -> if (estimate.isOver(now)) return true else woke
+            is NightWaking -> after.end?.takeIf { hasWindow } ?: return false
+            NothingLogged, Asleep, TooYoung, NeedsManualWindow -> return false
+        }
+        return clockLength(woke, now) >= LongestBelievableAwakeTime
     }
 }
 
@@ -126,22 +145,23 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
         val zone = last.endZone ?: last.startZone
         val date = woke.atZone(zone).toLocalDate()
         if (baby.months(date) < WakeWindows.FIRST_MONTH) return Outlook.TooYoung
+        val typical = WakeWindows.on(date, baby)
+        val manual = config.manualWindow
+        val waking = Outlook.NightWaking(last, hasWindow = typical != null || manual != null)
         val evening = Evenings.of(woke, zone, last)
         val bedtime = usualBedtime(evening, zone, evenings)
         val daytime = isDaytime(last, woke)
         // From the evening on, there is only something to say while bedtime is still ahead.
         val time = woke.atZone(zone).toLocalTime()
-        if (!daytime && (bedtime == null || (time >= Evenings.ENDS && time < config.dayStarts))) return Outlook.NightWaking(last)
-        if (bedtime != null && !last.upForDay && evenings.nightBegan(last, evening, bedtime.at)) return Outlook.NightWaking(last)
-        val typical = WakeWindows.on(date, baby)
-        val manual = config.manualWindow
+        if (!daytime && (bedtime == null || (time >= Evenings.ENDS && time < config.dayStarts))) return waking
+        if (bedtime != null && !last.upForDay && evenings.nightBegan(last, evening, bedtime.at)) return waking
         val nap = when {
             manual != null -> Outlook.Nap(
                 last, woke, manual, config.margin, typical?.let { Duration.ofMinutes(roundHalfUp(it.start)) },
                 Basis(periods = 0, medianMinutes = null, afterShortNap = false, manual = true),
             )
             typical != null -> calculate(last, woke, history, typical, daytime)
-            else -> return if (daytime) Outlook.NeedsManualWindow else Outlook.NightWaking(last)
+            else -> return if (daytime) Outlook.NeedsManualWindow else waking
         }
         if (bedtime == null || nap.at < bedtime.at.minus(config.bedtimeMargin)) return nap
         return Outlook.Bedtime(last, woke, bedtime.copy(at = nap.at.coerceIn(bedtime.from, bedtime.to)))

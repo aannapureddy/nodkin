@@ -2,6 +2,7 @@ package app.nodkin.core.predict
 
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
+import app.nodkin.core.sleep.morningWakeUp
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -11,6 +12,7 @@ import java.time.ZoneId
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -221,11 +223,80 @@ class NapRecordTest {
         assertEquals(15, diary.margin())
     }
 
+    /** A week that supports 35 either side, then a day with four bad misses, so the next day's range is 40. */
+    private fun changing() = diary(twenty).apply {
+        sleeps.removeLast()
+        day(15, listOf(80L, 80L, 80L, 80L))
+        assertEquals(35, margin())
+    }
+
     @Test
-    fun `a day with no logged morning keeps the last one's range`() {
-        val diary = diary(twenty)
-        diary.sleeps += Sleep("nap", at(16, "13:00"), zone, at(16, "14:00"), zone, SleepType.NAP)
-        assertEquals(35, diary.margin())
+    fun `a night labelled a nap updates the range when it ends`() {
+        val diary = changing()
+        // No bedtime is set, so a sleep begun before 8 PM is a nap by the clock.
+        val night = Sleep("night", at(15, "19:30"), zone, at(16, "06:40"), zone)
+        assertEquals(SleepType.NAP, night.type)
+        diary.sleeps += night
+        assertEquals(40, diary.margin())
+        assertEquals(LocalDate.of(2030, 6, 16), diary.record().morningOf(at(16, "06:40")))
+        assertEquals("its label stays", SleepType.NAP, diary.sleeps.last().type)
+        assertNull("and the calendar still has no wake-up", morningWakeUp(diary.sleeps, LocalDate.of(2030, 6, 16), zone))
+
+        // Kept all day, also once the parent labels it a night.
+        diary.shown["night"] = ShownEstimate(at(16, "08:10"), null, minutes(40), LocalDate.of(2030, 6, 16))
+        repeat(3) { diary.sleeps += Sleep("e$it", at(16, "1$it:00"), zone, at(16, "1$it:30"), zone, SleepType.NAP) }
+        assertEquals(40, diary.margin())
+        val index = diary.sleeps.indexOf(night)
+        diary.sleeps[index] = night.chosen(SleepType.NIGHT)
+        assertEquals(40, diary.margin())
+    }
+
+    @Test
+    fun `without a morning it is the first wake-up at 6 AM or later, and only that one`() {
+        val diary = changing()
+        fun nap(from: String, to: String) = Sleep(from, at(if (from > "18") 15 else 16, from), zone, at(16, to), zone, SleepType.NAP)
+        diary.sleeps += nap("19:30", "05:59")
+        assertEquals("before 6", 35, diary.margin())
+        diary.sleeps += nap("13:00", "14:00")
+        assertEquals("nothing else was logged", 40, diary.margin())
+        assertEquals("not changed for the wake-up before", 35, diary.margin(at(16, "05:59")))
+        assertEquals(at(16, "14:00"), settledAt(diary, "17:30", "18:00"))
+        diary.sleeps[diary.sleeps.lastIndex - 1] = nap("19:30", "06:00")
+        assertEquals(at(16, "06:00"), settledAt(diary, "17:30", "18:00"))
+    }
+
+    /** When the range after one more nap was settled: a miss from before then counts, and one from later doesn't. */
+    private fun settledAt(diary: Diary, from: String, to: String): Instant? {
+        val sleeps = diary.sleeps + Sleep("last", at(16, from), zone, at(16, to), zone, SleepType.NAP)
+        // The range shown at the wake-up that settled it is kept, and one shown at any other isn't.
+        return sleeps.filter { it.end!! >= at(16, "00:00") }.firstOrNull { sleep ->
+            val shown = diary.shown.filterKeys { it.startsWith("d") } + (sleep.id to ShownEstimate(at(16, "12:00"), null, minutes(25), LocalDate.of(2030, 6, 16)))
+            NapRecord(baby, config, sleeps, shown, NapRecord.since(at(16, to))).marginAt(sleep.end!!).toMinutes() == 25L
+        }?.end
+    }
+
+    @Test
+    fun `a morning by the usual rule still decides`() {
+        // A nap-labelled sleep ends at 6:10, then the night's last part at 7:30.
+        val diary = changing()
+        diary.sleeps += Sleep("early", at(16, "05:30"), zone, at(16, "06:10"), zone, SleepType.NAP)
+        diary.sleeps += Sleep("late", at(16, "06:40"), zone, at(16, "07:30"), zone, SleepType.NIGHT)
+        assertEquals("not at 6:10", 35, diary.margin(at(16, "06:10")))
+        assertEquals("at 7:30", 40, diary.margin())
+        // A nap after a flight west ends on the same date, by a clock where the morning was before 6.
+        val flown = changing()
+        val newYork = ZoneId.of("America/New_York")
+        flown.sleeps += Sleep("night", at(15, "20:30"), newYork, at(16, "05:00"), newYork, SleepType.NIGHT)
+        val morning = flown.margin()
+        flown.shown["night"] = ShownEstimate(at(16, "06:30"), null, minutes(morning), LocalDate.of(2030, 6, 16))
+        flown.sleeps += Sleep("plane", at(16, "09:00"), newYork, at(16, "14:00"), zone, SleepType.NAP)
+        flown.shown.replaceAll { id, estimate -> if (id == "night") estimate.copy(margin = minutes(25)) else estimate }
+        assertEquals("no new day begins on landing", 25, flown.margin())
+        // Flying east, it is 6:40 AM on the 16th in London and still the evening of the 15th at home.
+        val east = changing()
+        east.sleeps += Sleep("plane", at(15, "17:00"), zone, at(15, "22:40"), ZoneId.of("Europe/London"), SleepType.NAP)
+        assertEquals(40, east.margin())
+        assertEquals(LocalDate.of(2030, 6, 16), east.record().morningOf(at(15, "22:40")))
     }
 
     @Test

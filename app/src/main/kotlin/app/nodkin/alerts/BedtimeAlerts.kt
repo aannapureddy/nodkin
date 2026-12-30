@@ -10,6 +10,7 @@ import app.nodkin.core.predict.Outlook
 import app.nodkin.ui.TimeText
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 
 /** Keeps at most one alarm set, for the alert before tonight's bedtime, and shows the alert when it fires. */
 class BedtimeAlerts(
@@ -31,8 +32,8 @@ class BedtimeAlerts(
         }
         // One "sent" well in the future went out while the phone's clock was wrong, so it doesn't count.
         val sentAt = store.handled?.second?.takeIf { it <= clock.instant().plus(ClockSlack) }
-        // An alert stays on screen until the baby has slept, or bedtime no longer lies ahead.
-        if (bedtime == null || woke == null || sentAt == null || woke > sentAt) phone.clear()
+        // An alert stays on screen until the baby has slept.
+        if (bedtime == null || woke == null || sentAt == null || woke > sentAt) phone.clear() else correct(bedtime, woke, words)
         val plan = AlertPlanner.planBedtime(bedtime, woke, settings, clock.instant(), sentAt)
         if (plan == AlertPlan.None || bedtime == null || after == null || woke == null) return cancel()
         val due = DueAlert(after.id, woke, bedtime.at.minus(settings.bedtimeLead), bedtime.at, words.time(bedtime.at), words.time(woke))
@@ -48,6 +49,21 @@ class BedtimeAlerts(
             }
         }
     }
+
+    /** Brings an alert that is still on screen in line with a corrected wake-up or bedtime, without a sound. */
+    private fun correct(bedtime: BedtimeEstimate, woke: Instant, words: TimeText) {
+        val title = title(words.time(bedtime.at))
+        val text = text(words.time(woke))
+        val shown = phone.shown() ?: return
+        if (shown == title to text) return
+        if (AlertPlanner.stillWorthShowing(bedtime, woke, clock.instant())) show(title, text, silently = true) else phone.clear()
+    }
+
+    private fun title(at: String) = context.getString(R.string.bedtime_alert_title, at)
+    private fun text(woke: String) = context.getString(R.string.bedtime_alert_text, woke)
+
+    private fun show(title: String, text: String, silently: Boolean = false) =
+        phone.show(title, text, context.getString(R.string.start_night), StartNightReceiver::class.java, silently = silently)
 
     /** Sets the alarm again after a restart, which clears alarms. One that is overdue fires at once. */
     @Synchronized
@@ -68,12 +84,7 @@ class BedtimeAlerts(
         store.markHandled(due.sleepId, now)
         // Android hides the buttons when an app shows two loose alerts, and the nap one is out of date.
         naps.clear()
-        phone.show(
-            context.getString(R.string.bedtime_alert_title, due.atText),
-            context.getString(R.string.bedtime_alert_text, due.wokeText),
-            context.getString(R.string.start_night),
-            StartNightReceiver::class.java,
-        )
+        show(title(due.atText), text(due.wokeText))
     }
 
     private fun arm(due: DueAlert) {

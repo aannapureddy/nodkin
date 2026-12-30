@@ -87,6 +87,13 @@ fun NextNap(outlook: Outlook, bedtime: BedtimeEstimate?, alerts: AlertSettings, 
     }
 }
 
+/** Why there is no estimate when the last wake-up is too long ago, and the way out. */
+@Composable
+fun MissingSleep(onAdd: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Quiet(stringResource(R.string.sleep_missing))
+    OutlineButton(stringResource(R.string.add_past_sleep), onAdd, Modifier.fillMaxWidth())
+}
+
 /** "Bedtime 9:30 to 10:30 PM", until that has passed. */
 @Composable
 private fun bedtimeText(bedtime: BedtimeEstimate, now: Instant): String =

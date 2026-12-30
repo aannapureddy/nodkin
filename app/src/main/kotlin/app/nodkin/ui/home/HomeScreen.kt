@@ -49,6 +49,7 @@ fun HomeScreen(
     onUpForDay: (Sleep) -> Unit,
     onSetWindow: () -> Unit,
     onImport: () -> Unit,
+    onAddPastSleep: () -> Unit,
     feedActions: FeedActions,
 ) {
     val now by rememberNow()
@@ -78,7 +79,7 @@ fun HomeScreen(
                         Asleep(running, now, state.prediction?.bedtime(now), feeding = state.feeds.running != null, onOpenTimer)
                     } else {
                         Spacer(Modifier.height(16.dp))
-                        Awake(state.lastEnded, now, state, onUpForDay, onSetWindow, onImport)
+                        Awake(state.lastEnded, now, state, onUpForDay, onSetWindow, onImport, onAddPastSleep)
                     }
                 }
                 if (state.feeds.shown) FeedCard(state.feeds, now, feedActions, Modifier.padding(horizontal = 16.dp))
@@ -120,6 +121,7 @@ private fun Awake(
     onUpForDay: (Sleep) -> Unit,
     onSetWindow: () -> Unit,
     onImport: () -> Unit,
+    onAddPastSleep: () -> Unit,
 ) {
     val words = LocalTimeText.current
     val woke = last?.end
@@ -142,6 +144,10 @@ private fun Awake(
             Text(stringResource(R.string.last_sleep_ended), color = NodkinColors.Quiet)
             Text(words.day(woke.atZone(words.zone).toLocalDate(), state.today.date), style = NodkinText.Title)
             Text(words.time(woke), style = NodkinText.Title)
+        }
+        if (state.prediction?.outlook?.sleepMayBeMissing(now) == true) {
+            Spacer(Modifier.height(12.dp))
+            MissingSleep(onAddPastSleep)
         }
     }
 }

@@ -18,6 +18,9 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.15.0 | Estimates move gradually into the next age over two weeks | Done |
 | 0.15.1 | "Still asleep?" waits 14 hours for anything labeled night. Home leads with the side that ended last | Done |
 | 0.16.0 | Tonight's likely bedtime, learned from recent nights or set by the parent | Done |
+| 0.17.0 | "Add a past nap" in Calendar; later planned naps are rough guesses | Done |
+| 0.18.0 | One alert before bedtime | Done |
+| 0.19.0 | Asks for a sleep that may be missing, corrects a bedtime alert on screen, and settles the range each day even without a logged night | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## How calendar days work
@@ -42,7 +45,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - `Evenings` finds each night's bedtime: sleeps less than 20 minutes apart are joined, and the first one that starts from 6 PM to 2:59 AM with 2 hours asleep is the night. The usual bedtime is the median of the 14 days before, from 3 nights on. A bedtime the parent sets always wins.
 - If the baby would be ready to sleep more than 90 minutes before the usual bedtime, a nap comes next and the estimate stays at the usual bedtime. Otherwise bedtime comes next, when the baby would be ready, within 30 minutes of the usual one.
 - The estimate is hidden once a sleep starts within 90 minutes of the usual bedtime or later, and comes back if that sleep is under an hour. It is hidden too after two hours asleep since 6 PM, even if that runs on from a late nap. From 3 AM on there is none until the morning.
-- Four hours after the estimate it disappears, so a night that wasn't logged doesn't leave "any time now" on screen the next morning. From 6 AM the day's plan starts again and stops before the next bedtime, which isn't drawn until a sleep is logged.
+- Four hours after the estimate it disappears, so a night that wasn't logged doesn't leave "any time now" on screen the next morning. Home then says that a sleep may be missing and offers to add it, as it does 12 hours after any last wake-up (`Outlook.sleepMayBeMissing`). From 6 AM the day's plan starts again and stops before the next bedtime, which isn't drawn until a sleep is logged.
 - The learned bedtime never labels a sleep, and doesn't group the awake periods that nap estimates learn from. Only one the parent set does.
 - Wake-ups that bedtime follows aren't scored in the nap record.
 
@@ -50,7 +53,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 
 - `BedtimeAlerts` works like `NapAlerts`: one alarm, what it will say saved where it can be read before the first unlock, set again after a restart. They share a notification channel, so they share a sound.
 - It follows the estimate shown on Home, even while a nap comes next: a missed last nap still gets its bedtime alert. It takes a nap alert that is still showing off the screen.
-- Once sent, only a wake-up later than that allows another. Correcting an earlier one or adding a past nap doesn't. One sent while the phone's clock was wrong doesn't count.
+- Once sent, only a wake-up later than that allows another. Correcting an earlier one or adding a past nap changes the alert on screen instead, without a sound, or removes it if the new bedtime has passed. One that was dismissed stays away. One sent while the phone's clock was wrong doesn't count.
 - None if the last logged wake-up would be 12 hours or more before it, because "Awake since" would be wrong.
 - "Start night sleep" always records a night, for estimates too.
 

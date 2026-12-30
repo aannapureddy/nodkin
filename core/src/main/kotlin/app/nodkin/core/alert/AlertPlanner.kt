@@ -56,12 +56,18 @@ object AlertPlanner {
         if (bedtime == null || woke == null || !settings.bedtimeOn) return AlertPlan.None
         if (sentAt != null && woke <= sentAt) return AlertPlan.None
         val time = bedtime.at.minus(settings.bedtimeLead)
-        // "Awake since" would be wrong if nothing has been logged all day.
-        if (clockLength(woke, maxOf(time, now)) >= LongestBelievableAwakeTime) return AlertPlan.None
+        if (nothingLoggedSince(woke, maxOf(time, now))) return AlertPlan.None
         return when {
             time > now -> AlertPlan.At(time)
             bedtime.at > now -> AlertPlan.Now
             else -> AlertPlan.None
         }
     }
+
+    /** Whether a bedtime alert already on screen would still be right with a changed [bedtime] or wake-up. */
+    fun stillWorthShowing(bedtime: BedtimeEstimate, woke: Instant, now: Instant): Boolean =
+        bedtime.at > now && !nothingLoggedSince(woke, now)
+
+    /** "Awake since" would be wrong if nothing has been logged all day. */
+    private fun nothingLoggedSince(woke: Instant, at: Instant) = clockLength(woke, at) >= LongestBelievableAwakeTime
 }

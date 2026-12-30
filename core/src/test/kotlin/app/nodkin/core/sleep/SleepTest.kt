@@ -126,6 +126,25 @@ class SleepTest {
     }
 
     @Test
+    fun `asks after 14 hours about any sleep begun from 8 PM to 5 59 AM, whatever its label`() {
+        val bedtime = LocalTime.of(21, 0)
+        val evening = sleep(at("2030-05-01T20:10"), null).labelled(bedtime)
+        assertEquals("more than 30 minutes before bedtime", SleepType.NAP, evening.type)
+        assertFalse(evening.isUnusuallyLong(at("2030-05-02T00:10")))
+        assertEquals(listOf(false, true), listOf("10:09", "10:10").map { evening.isUnusuallyLong(at("2030-05-02T$it")) })
+        val nap = sleep(at("2030-05-01T13:00"), null).labelled(bedtime)
+        assertEquals(listOf(false, true), listOf("16:59", "17:00").map { nap.isUnusuallyLong(at("2030-05-01T$it")) })
+
+        fun hours(time: String, type: SleepType) = sleep(at("2030-05-01T$time"), null).chosen(type).askAfter.toHours()
+        assertEquals(listOf(4L, 14L, 14L, 14L, 4L), listOf("19:59", "20:00", "03:00", "05:59", "06:00").map { hours(it, SleepType.NAP) })
+        // 1 PM where the baby fell asleep, whatever the time is elsewhere.
+        val away = ZoneId.of("Asia/Tokyo")
+        assertEquals(4L, Sleep("away", LocalDateTime.parse("2030-05-01T13:00").atZone(away).toInstant(), away).askAfter.toHours())
+        assertEquals(14L, Sleep("away", LocalDateTime.parse("2030-05-01T21:00").atZone(away).toInstant(), away).askAfter.toHours())
+        assertEquals("labeled night at any hour", listOf(14L, 14L, 14L), listOf("13:00", "18:30", "20:00").map { hours(it, SleepType.NIGHT) })
+    }
+
+    @Test
     fun `a sleep across midnight is split for display and stays one record`() {
         val s = sleep(at("2030-05-01T22:30"), at("2030-05-02T01:15"))
         val first = Day(LocalDate.of(2030, 5, 1), la).parts(listOf(s), Instant.MAX).single()

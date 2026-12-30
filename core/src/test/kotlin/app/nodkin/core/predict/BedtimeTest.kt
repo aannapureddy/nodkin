@@ -190,6 +190,24 @@ class BedtimeTest {
     }
 
     @Test
+    fun `a sleep may be missing once the last wake-up is too old for an estimate`() {
+        fun missing(outlook: Outlook, vararg times: String) = times.map { outlook.sleepMayBeMissing(at(it)) }
+        // Bedtime at 10 PM, gone 4 hours later.
+        assertEquals(listOf(false, false, true, true), missing(outlook(sleep("10T19:50", "10T20:40")), "10T20:41", "11T01:59", "11T02:00", "11T07:00"))
+        // A nap estimate and a night waking stay for 12 hours.
+        assertEquals(listOf(false, true), missing(outlook(sleep("10T12:00", "10T13:00")), "11T00:59", "11T01:00"))
+        val waking = outlook(sleep("10T22:00", "11T02:00"))
+        assertTrue(waking is Outlook.NightWaking)
+        assertEquals(listOf(false, true), missing(waking, "11T13:59", "11T14:00"))
+        // Adding a sleep wouldn't bring an estimate here.
+        val old = BabyFacts(LocalDate.of(2025, 10, 1))
+        val night = listOf(sleep("10T22:00", "11T02:00"))
+        assertEquals(listOf(false), missing(Predictor(old).outlook(night), "11T14:00"))
+        assertEquals("with a window of her own", listOf(true), missing(Predictor(old, config).outlook(night), "11T14:00"))
+        for (none in listOf(Outlook.NothingLogged, Outlook.Asleep, Outlook.TooYoung, Outlook.NeedsManualWindow)) assertEquals(listOf(false), missing(none, "20T12:00"))
+    }
+
+    @Test
     fun `up for the day looks to the next evening`() {
         val up = sleep("09T22:10", "10T05:10").copy(upForDay = true)
         assertEquals(at("10T22:00"), Predictor(baby, config).bedtime(nights.dropLast(1) + sleep("06T22:00", "07T06:30") + up)?.at)

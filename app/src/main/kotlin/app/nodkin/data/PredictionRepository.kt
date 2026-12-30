@@ -107,7 +107,7 @@ class PredictionRepository(
         val config = if (margin == null) fixed else fixed.copy(margin = margin)
         val outlook = when (val found = Predictor(baby.facts(), config).outlook(sleeps)) {
             // "Up for the day" is saved on this sleep, so it has to be the stored one.
-            is Outlook.NightWaking -> Outlook.NightWaking(stored.first { it.id == found.after.id })
+            is Outlook.NightWaking -> found.copy(after = stored.first { it.id == found.after.id })
             else -> found
         }
         return Prediction(outlook, baby, config, sleeps, record?.morningOf(woke))
