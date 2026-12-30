@@ -8,21 +8,18 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /**
- * The "Up for the day" tap, or the end of the first night sleep that ends at 6:00 AM or later and
- * isn't followed by more night sleep, which would make it a waking.
+ * The "Up for the day" tap, or the end of the first night that ends at 6:00 AM or later. A night with
+ * wakings is one sleep here, from its first moment to its last.
  * Sleeps from the afternoon on belong to the coming night, so they can't be this morning's.
  */
 fun morningWakeUp(sleeps: List<Sleep>, date: LocalDate, zone: ZoneId): Instant? {
     val noon = date.atTime(LocalTime.NOON).atZone(zone).toInstant()
-    val ended = sleeps.filter { it.end?.atZone(zone)?.toLocalDate() == date && it.start < noon }.sortedBy { it.end }
+    // Two days hold every night that could end on this date. What comes after it can only be more of the same night.
+    val near = noon.minus(Duration.ofDays(2))..noon.plus(Duration.ofDays(1))
+    val ended = Wakings.wholeNights(sleeps.filter { it.start in near }).filter { it.end?.atZone(zone)?.toLocalDate() == date && it.start < noon }.sortedBy { it.end }
     val tapped = ended.lastOrNull { it.upForDay && it.end!! < noon }
-    val slept = ended.firstOrNull { it.type == SleepType.NIGHT && it.end!!.atZone(zone).toLocalTime() >= SleepType.NIGHT_ENDS && !isWaking(sleeps, it) }
+    val slept = ended.firstOrNull { it.type == SleepType.NIGHT && it.end!!.atZone(zone).toLocalTime() >= SleepType.NIGHT_ENDS }
     return (tapped ?: slept)?.end
-}
-
-private fun isWaking(sleeps: List<Sleep>, ended: Sleep): Boolean {
-    val next = sleeps.filter { it.start >= ended.end }.minByOrNull { it.start } ?: return false
-    return Wakings.among(listOf(ended, next)).isNotEmpty()
 }
 
 /** One day in the calendar, from one morning to the next. Only the calendar uses it: reports keep to midnight. */
@@ -95,7 +92,7 @@ data class DayPage(
     private fun isSameNight(night: List<Sleep>, next: Sleep): Boolean {
         val first = night.first()
         val again = woke != null && first.start >= woke && clockLength(woke, first.start) < Wakings.LongestAwake
-        return if (again) Wakings.nightOf(next, first.startZone) <= first.start.atZone(first.startZone).toLocalDate() else Wakings.isSameNight(night.last(), next)
+        return if (again) Wakings.nightOf(next, first.startZone) <= first.start.atZone(first.startZone).toLocalDate() else Wakings.isSameNight(night, next)
     }
 
     /** The first moment of the next date, when this page runs past it. */
@@ -107,19 +104,17 @@ data class DayPage(
  * two days either side of any date asked for.
  */
 class CalendarPages(
-    sleeps: List<Sleep>,
+    private val sleeps: List<Sleep>,
     private val zone: ZoneId,
     private val usualWake: LocalTime?,
     private val now: Instant,
 ) {
-    private val whole = Wakings.wholeNights(sleeps)
-
     /** The page that contains the current time. Before the morning, that is still yesterday's. */
     val today: LocalDate = now.atZone(zone).toLocalDate().let { date ->
         if (now < start(date) || (wakeUp(date) == null && now < dayAfter(start(date.minusDays(1))))) date.minusDays(1) else date
     }
 
-    fun wakeUp(date: LocalDate): Instant? = morningWakeUp(whole, date, zone)
+    fun wakeUp(date: LocalDate): Instant? = morningWakeUp(sleeps, date, zone)
 
     fun page(date: LocalDate): DayPage = page(date, start(date), end(date))
 
@@ -135,7 +130,8 @@ class CalendarPages(
         val next = date.plusDays(1)
         val woke = wakeUp(date)
         val wakes = wakeUp(next)
-        return DayPage(date, zone, start, end, woke, woke ?: start(date), wakes ?: end(date), woke ?: noon(date), wakes ?: noon(next))
+        // Today's page can run past the start of tomorrow's. What it holds doesn't count there too.
+        return DayPage(date, zone, start, end, woke, woke ?: end(date.minusDays(1)), wakes ?: end(date), woke ?: noon(date), wakes ?: noon(next))
     }
 
     private fun noon(date: LocalDate) = date.atTime(LocalTime.NOON).atZone(zone).toInstant()
