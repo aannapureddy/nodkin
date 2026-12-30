@@ -65,7 +65,7 @@ class BackupTest {
     private val import = ImportEntity("i", 50, 1, ReplacedSleeps.write(listOf(replaced)), feedCount = 7)
     private val prediction = PredictionEntity("a", 900_123, 900_200, 5_000_000, 4_900_000, 2_000_000, 5, 81.5, true, false, 6_000, marginMinutes = 35, morning = "2030-01-20")
 
-    private val alerts = AlertSettings(on = false, lead = Duration.ofMinutes(20), quiet = QuietHours(LocalTime.of(19, 30), LocalTime.of(5, 0)))
+    private val alerts = AlertSettings(on = false, lead = Duration.ofMinutes(20), quiet = QuietHours(LocalTime.of(19, 30), LocalTime.of(5, 0)), bedtimeOn = false, bedtimeLead = Duration.ofMinutes(45))
 
     @Before
     fun open() {
@@ -120,6 +120,15 @@ class BackupTest {
         assertEquals(rows, db.sleeps().all())
         assertEquals(baby, db.baby().get()?.toModel())
         assertFalse(backups.canUndoRestore())
+    }
+
+    @Test
+    fun `an older backup turns the bedtime alert on, 30 minutes before`() = runTest {
+        settings.setAlerts(alerts)
+        fun old(more: String = "") = """{"app":"nodkin","format":5,"exportedAt":"2030-01-01T00:00:00Z","sleeps":[],"alerts":{"on":false,"leadMinutes":20$more}}"""
+        backups.restore(good(old()))
+        assertEquals(AlertSettings(on = false, lead = Duration.ofMinutes(20), quiet = null, bedtimeOn = true, bedtimeLead = Duration.ofMinutes(30)), settings.alerts.first())
+        assertTrue("no such time", backups.check(old(""","bedtimeLeadMinutes":-5""")) !is BackupCheck.Good)
     }
 
     @Test

@@ -97,7 +97,14 @@ data class BackupSleep(
 )
 
 @Serializable
-data class BackupAlerts(val on: Boolean = true, val leadMinutes: Int = 15, val quietFrom: String? = null, val quietTo: String? = null)
+data class BackupAlerts(
+    val on: Boolean = true,
+    val leadMinutes: Int = 15,
+    val quietFrom: String? = null,
+    val quietTo: String? = null,
+    val bedtimeOn: Boolean = true,
+    val bedtimeLeadMinutes: Int = 30,
+)
 
 @Serializable
 data class BackupImport(val id: String, val at: String, val count: Int, val replaced: List<BackupSleep> = emptyList(), val feeds: Int = 0)
@@ -217,7 +224,10 @@ class BackupRepository(
             clockFormat = clockFormat.name,
             sleeps = sleeps,
             manualWindow = manualWindow,
-            alerts = BackupAlerts(alerts.on, alerts.lead.toMinutes().toInt(), alerts.quiet?.from?.toString(), alerts.quiet?.to?.toString()),
+            alerts = BackupAlerts(
+                alerts.on, alerts.lead.toMinutes().toInt(), alerts.quiet?.from?.toString(), alerts.quiet?.to?.toString(),
+                alerts.bedtimeOn, alerts.bedtimeLead.toMinutes().toInt(),
+            ),
             imports = imports,
             predictions = db.predictions().all().map { it.toBackup() },
             feeds = feeds,
@@ -392,9 +402,9 @@ internal object ReplacedSleeps {
 }
 
 private fun BackupAlerts.toModel(): AlertSettings {
-    require(leadMinutes in 0..120)
+    require(leadMinutes in 0..120 && bedtimeLeadMinutes in 0..120)
     val quiet = if (quietFrom != null && quietTo != null) QuietHours(LocalTime.parse(quietFrom), LocalTime.parse(quietTo)) else null
-    return AlertSettings(on, Duration.ofMinutes(leadMinutes.toLong()), quiet)
+    return AlertSettings(on, Duration.ofMinutes(leadMinutes.toLong()), quiet, bedtimeOn, Duration.ofMinutes(bedtimeLeadMinutes.toLong()))
 }
 
 private fun Feed.toBackup() = BackupFeed(

@@ -84,7 +84,8 @@ To plan the rest of the day, repeat these rules using the median length of recen
 - Schedule one local alert at predicted start minus the lead time. Example text: “Nap likely around 12:20.”
 - Cancel and replace it on every recalculation. Cancel it when a sleep starts. Never leave duplicates.
 - If the alert time has passed but the nap has not, alert once immediately. If both have passed, show it in the app only.
-- Hold back alerts during quiet hours.
+- Hold back nap alerts during quiet hours.
+- Since 0.18.0, also schedule one alert before the estimated bedtime, 30 minutes by default, with its own switch. Quiet hours don't hold it back. When bedtime is next there is no nap alert.
 - **Android:** request notification permission. Use an exact alarm that can fire in Doze, and check the exact-alarm permission first. If denied, use an inexact alarm and tell the user it may be late. Android clears alarms at shutdown, so reschedule after a restart. See the [Android alarm guide](https://developer.android.com/training/scheduling/alarms).
 - **Running timer:** show an ongoing notification with elapsed time and a Stop button.
 - Add a “Send test alert” button in Settings.

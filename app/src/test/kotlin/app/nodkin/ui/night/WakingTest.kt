@@ -92,7 +92,7 @@ class WakingTest {
 
     private fun stored() = runBlocking { app.db.sleeps().all() }.sortedBy { it.startMs }
     private fun spans() = stored().map { Instant.ofEpochMilli(it.startMs) to it.endMs?.let(Instant::ofEpochMilli) }
-    private fun alert() = checkNotNull(app.napAlerts.store.due).let { listOf(it.napAt, it.alertAt) }
+    private fun alert() = checkNotNull(app.napAlerts.store.due).let { listOf(it.at, it.alertAt) }
 
     private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() ||
         compose.onAllNodesWithContentDescription(text, substring = true).fetchSemanticsNodes().isNotEmpty()

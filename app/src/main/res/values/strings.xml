@@ -451,6 +451,10 @@
     <string name="lead_why">Before the likely nap time</string>
     <string name="lead_before">%1$s before</string>
     <string name="lead_zero">At the likely time</string>
+    <string name="bedtime_alert">Bedtime alert</string>
+    <string name="bedtime_alert_quiet">Comes during quiet hours too. This switch turns it off.</string>
+    <string name="alert_before_bedtime">Alert me before bedtime</string>
+    <string name="bedtime_lead_why">Before the estimated bedtime</string>
     <string name="quiet_hours">Quiet hours</string>
     <string name="quiet_why">No nap alerts during these hours. Home still shows the time.</string>
     <string name="quiet_from">From</string>
@@ -458,7 +462,7 @@
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="send_test">Send a test alert</string>
-    <string name="send_test_detail">Hear it as you would for a nap</string>
+    <string name="send_test_detail">Hear it as you would for a nap or bedtime</string>
     <string name="prediction">Prediction</string>
     <string name="wake_window">Wake window</string>
     <string name="wake_window_why">How long your baby stays awake between sleeps</string>
@@ -566,11 +570,13 @@
     <!-- Notification -->
     <string name="still_asleep_title">Still asleep?</string>
     <string name="still_asleep_notification">If your baby woke earlier, tap to set when.</string>
-    <string name="channel_alerts">Nap alerts</string>
+    <string name="channel_alerts">Nap and bedtime alerts</string>
     <string name="alert_title">Nap likely around %1$s</string>
     <string name="alert_text">Awake for %1$s. Watch for sleepy cues.</string>
+    <string name="bedtime_alert_title">Bedtime likely around %1$s</string>
+    <string name="bedtime_alert_text">Awake since %1$s. Sleepy cues come first.</string>
     <string name="test_title">Test alert</string>
-    <string name="test_text">Nap alerts will look and sound like this.</string>
+    <string name="test_text">Nap and bedtime alerts will look and sound like this.</string>
     <string name="channel_timer">Running timer</string>
     <string name="timer_notification_title">Baby is asleep</string>
     <string name="timer_notification_text">Tap to open the timer.</string>

@@ -28,7 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.nodkin.R
-import app.nodkin.alerts.NapAlerts
+import app.nodkin.alerts.AlertPhone
 import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.alert.QuietHours
 import app.nodkin.nodkin
@@ -42,9 +42,10 @@ import java.time.Duration
 import java.time.LocalTime
 
 private val Leads = listOf(0, 5, 10, 15, 20, 30)
+private val BedtimeLeads = listOf(15, 30, 45, 60)
 private val UsualQuiet = QuietHours(LocalTime.of(20, 0), LocalTime.of(6, 0))
 
-/** True when Android would show a nap alert. Checked again each time the screen comes back. */
+/** True when Android would show an alert. Checked again each time the screen comes back. */
 @Composable
 fun rememberAlertsAllowed(): Boolean {
     val context = LocalContext.current
@@ -59,7 +60,7 @@ fun rememberAlertsAllowed(): Boolean {
 private fun alertsAllowed(context: Context): Boolean {
     val manager = context.getSystemService(NotificationManager::class.java)
     return manager.areNotificationsEnabled() &&
-        manager.getNotificationChannel(NapAlerts.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+        manager.getNotificationChannel(AlertPhone.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
 }
 
 @Composable
@@ -69,6 +70,8 @@ fun AlertsSection(alerts: AlertSettings, onChange: (AlertSettings) -> Unit) {
     val allowed = rememberAlertsAllowed()
     var choosingLead by rememberSaveable { mutableStateOf(false) }
     var choosingQuiet by rememberSaveable { mutableStateOf(false) }
+    var choosingBedtimeLead by rememberSaveable { mutableStateOf(false) }
+    val any = alerts.on || alerts.bedtimeOn
 
     fun openAndroidSettings() = context.startActivity(
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
@@ -80,12 +83,12 @@ fun AlertsSection(alerts: AlertSettings, onChange: (AlertSettings) -> Unit) {
 
     Column {
         SectionTitle(stringResource(R.string.alerts))
-        if (alerts.on && !allowed) {
+        if (any && !allowed) {
             SettingRow(stringResource(R.string.alerts_blocked), stringResource(R.string.alerts_blocked_fix), NodkinColors.Danger) {
                 ask.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        if (alerts.on && !context.nodkin.napAlerts.exact) {
+        if (any && !context.nodkin.napAlerts.exact) {
             HorizontalDivider(color = NodkinColors.Line)
             Text(stringResource(R.string.alerts_inexact), style = NodkinText.Small, color = NodkinColors.Danger)
         }
@@ -94,6 +97,12 @@ fun AlertsSection(alerts: AlertSettings, onChange: (AlertSettings) -> Unit) {
             SettingRow(stringResource(R.string.alert_me), leadText(alerts.lead)) { choosingLead = true }
             val quiet = alerts.quiet?.let { stringResource(R.string.range, words.time(it.from), words.time(it.to)) }
             SettingRow(stringResource(R.string.quiet_hours), quiet ?: stringResource(R.string.off)) { choosingQuiet = true }
+        }
+        SwitchRow(stringResource(R.string.bedtime_alert), alerts.bedtimeOn, stringResource(R.string.bedtime_alert_quiet)) { onChange(alerts.copy(bedtimeOn = it)) }
+        if (alerts.bedtimeOn) {
+            SettingRow(stringResource(R.string.alert_before_bedtime), leadText(alerts.bedtimeLead)) { choosingBedtimeLead = true }
+        }
+        if (any) {
             SettingRow(stringResource(R.string.send_test), stringResource(R.string.send_test_detail)) {
                 if (allowed) context.nodkin.napAlerts.sendTest() else ask.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
@@ -102,9 +111,18 @@ fun AlertsSection(alerts: AlertSettings, onChange: (AlertSettings) -> Unit) {
     }
 
     if (choosingLead) {
-        LeadDialog(alerts.lead, onDismiss = { choosingLead = false }) {
+        LeadDialog(stringResource(R.string.alert_me), stringResource(R.string.lead_why), Leads, alerts.lead, onDismiss = { choosingLead = false }) {
             choosingLead = false
             onChange(alerts.copy(lead = it))
+        }
+    }
+    if (choosingBedtimeLead) {
+        LeadDialog(
+            stringResource(R.string.alert_before_bedtime), stringResource(R.string.bedtime_lead_why), BedtimeLeads, alerts.bedtimeLead,
+            onDismiss = { choosingBedtimeLead = false },
+        ) {
+            choosingBedtimeLead = false
+            onChange(alerts.copy(bedtimeLead = it))
         }
     }
     if (choosingQuiet) {
@@ -122,15 +140,15 @@ private fun leadText(lead: Duration): String {
 }
 
 @Composable
-private fun LeadDialog(current: Duration, onDismiss: () -> Unit, onPick: (Duration) -> Unit) {
+private fun LeadDialog(title: String, why: String, leads: List<Int>, current: Duration, onDismiss: () -> Unit, onPick: (Duration) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.alert_me)) },
+        title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Choices(
-                    label = stringResource(R.string.lead_why),
-                    options = Leads.map { Duration.ofMinutes(it.toLong()) }.map { it to leadText(it) },
+                    label = why,
+                    options = leads.map { Duration.ofMinutes(it.toLong()) }.map { it to leadText(it) },
                     chosen = current,
                     onChoose = { lead -> lead?.let(onPick) },
                 )

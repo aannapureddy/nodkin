@@ -97,7 +97,7 @@ class WhatSheLikesTest {
     fun `a nap starts from the alert and stops from the running notification, with the app closed`() {
         // Awake for just so long that the alert is due in a few seconds.
         makeIt("13:00", awake = 0)
-        val nap = checkNotNull(app.napAlerts.store.due).napAt
+        val nap = checkNotNull(app.napAlerts.store.due).at
         val window = Duration.between(now, nap)
         val lead = Duration.between(checkNotNull(app.napAlerts.store.due).alertAt, nap)
         runBlocking {

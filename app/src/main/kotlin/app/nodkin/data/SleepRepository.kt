@@ -49,10 +49,11 @@ class SleepRepository(
 
     suspend fun usualBedtime(): LocalTime? = db.baby().get()?.toModel()?.usualBedtime
 
-    /** Starts a sleep now. If one is already running, a second tap changes nothing. */
-    suspend fun start(): SaveResult {
+    /** Starts a sleep now, labeled by the clock unless the parent said which [type] it is. If one is already running, a second tap changes nothing. */
+    suspend fun start(type: SleepType? = null): SaveResult {
         val now = clock.instant()
-        return save(Sleep(id = UUID.randomUUID().toString(), start = now, startZone = zone(), createdAt = now).labelled(usualBedtime()))
+        val sleep = Sleep(id = UUID.randomUUID().toString(), start = now, startZone = zone(), createdAt = now)
+        return save(if (type == null) sleep.labelled(usualBedtime()) else sleep.chosen(type))
     }
 
     /** Stops the sleep with this id. Does nothing if it has already ended or been deleted. */

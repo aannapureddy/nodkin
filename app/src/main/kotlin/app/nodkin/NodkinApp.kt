@@ -3,6 +3,7 @@ package app.nodkin
 import android.app.Application
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
+import app.nodkin.alerts.BedtimeAlerts
 import app.nodkin.alerts.FeedNotification
 import app.nodkin.alerts.NapAlerts
 import app.nodkin.alerts.TimerNotification
@@ -48,6 +49,7 @@ class NodkinApp : Application() {
 
     val reports by lazy { ReportRepository(db, settings, Clock.systemUTC()) }
     val napAlerts by lazy { NapAlerts(this, Clock.systemUTC()) }
+    val bedtimeAlerts by lazy { BedtimeAlerts(this, Clock.systemUTC(), napAlerts) }
     private val feedNotification by lazy { FeedNotification(this) }
     private val refreshing = Mutex()
     private val refreshingFeeds = Mutex()
@@ -74,7 +76,9 @@ class NodkinApp : Application() {
         val words = TimeText.of(this, settings.clockFormat.first())
         timerNotification.show(running, Instant.now())
         napAlerts.checkOnLongSleep(running)
-        napAlerts.update(prediction?.outlook, settings.alerts.first(), words, silently)
+        val alerts = settings.alerts.first()
+        napAlerts.update(prediction?.outlook, alerts, words, silently)
+        bedtimeAlerts.update(prediction?.outlook, prediction?.bedtime, alerts, words, silently)
         napAlerts.store.handled?.let { (sleepId, at) -> predictions.markAlerted(sleepId, at) }
     }
 }
