@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import app.nodkin.FreshApp
 import app.nodkin.NodkinApp
 import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.feed.FeedRules
@@ -54,7 +55,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = NodkinApp::class, qualifiers = "w411dp-h914dp-xxhdpi")
 class CalendarScreenTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 0) val fresh = FreshApp()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val app = ApplicationProvider.getApplicationContext<NodkinApp>()
     private val usual = TimeZone.getDefault()
@@ -97,7 +99,6 @@ class CalendarScreenTest {
     private fun count(spoken: String) = compose.onAllNodesWithContentDescription(spoken, substring = true).fetchSemanticsNodes().size
     private fun waitFor(spoken: String) = compose.waitUntil(10_000) { count(spoken) > 0 }
 
-    /** One test for the whole screen, because Android would hand a second one the first one's view model and database. */
     @Test
     fun `the whole calendar, between midnight and morning`() {
         showAtNight()

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,9 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +65,8 @@ fun CalendarScreen(
     val clockDate = now.atZone(zone).toLocalDate()
     val recent = remember(clockDate, zone) { model.sleeps(clockDate.minusDays(1), clockDate, zone) }.collectAsState(null).value ?: return
     val usualWake = state.baby?.usualWake
+    // On its side, a phone has room for one row of buttons above the day.
+    val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
     val today = CalendarPages(recent, zone, usualWake, now).today
     var week by rememberSaveable { mutableStateOf(false) }
     // Null means "today", so the calendar moves on by itself in the morning.
@@ -76,27 +82,48 @@ fun CalendarScreen(
     val sleeps by remember(first, date, zone) { model.sleeps(first, date, zone) }.collectAsState(null)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            val title = when {
-                week && date == today -> stringResource(R.string.last_7_days)
-                week -> stringResource(R.string.range, words.shortDate(first), words.shortDate(date))
-                else -> words.day(date, today)
-            }
-            ScreenTitle(title, Modifier.weight(1f))
+        val title = when {
+            week && date == today -> stringResource(R.string.last_7_days)
+            week -> stringResource(R.string.range, words.shortDate(first), words.shortDate(date))
+            else -> words.day(date, today)
+        }
+        val withFeeds = !week && state.feeds.shown
+        val arrows = @Composable {
             Arrow("‹", stringResource(if (week) R.string.earlier_week else R.string.earlier_day), true) { go(date.minusDays(step)) }
             Arrow("›", stringResource(if (week) R.string.later_week else R.string.later_day), date < today) { go(date.plusDays(step)) }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Segment(stringResource(R.string.day), !week, Modifier.weight(1f)) { week = false }
-            Segment(stringResource(R.string.week), week, Modifier.weight(1f)) { week = true }
+        val dayOrWeek = @Composable { modifier: Modifier ->
+            Row(modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
+                Segment(stringResource(R.string.day), !week, Modifier.weight(1f)) { week = false }
+                Segment(stringResource(R.string.week), week, Modifier.weight(1f)) { week = true }
+            }
         }
-        val withFeeds = !week && state.feeds.shown
-        FilterRow(filter, withFeeds, onFilter)
+        if (short) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Text(
+                    title,
+                    Modifier.weight(1.2f).semantics { heading() },
+                    style = NodkinText.Title,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = NodkinText.Title.fontSize),
+                    maxLines = 1,
+                )
+                arrows()
+                dayOrWeek(Modifier.weight(1.2f))
+                FilterRow(filter, withFeeds, Modifier.weight(2f), onFilter)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                ScreenTitle(title, Modifier.weight(1f))
+                arrows()
+            }
+            dayOrWeek(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+            FilterRow(filter, withFeeds, Modifier.fillMaxWidth().padding(bottom = 4.dp), onFilter)
+            HiddenNote(filter, withFeeds, Modifier.fillMaxWidth(), onFilter)
+        }
         val loaded = sleeps ?: return@Column
-        if (filter.nothing(withFeeds)) return@Column
+        val nothing = filter.nothing(withFeeds)
+        if (short && (week || nothing)) HiddenNote(filter, withFeeds, Modifier.fillMaxWidth(), onFilter)
+        if (nothing) return@Column
         val pages = CalendarPages(loaded, zone, usualWake, now)
         if (week) {
             WeekView(pages.week(date), loaded, filter, today, now) {
@@ -109,6 +136,8 @@ fun CalendarScreen(
             DayView(
                 page, page.date == today, loaded, feeds.takeIf { withFeeds && filter.feeds }, state.prediction, now,
                 onOpenSleep, onOpenFeed, onAdd, filter,
+                // Beside the totals, to leave the day as much room as possible.
+                beside = { if (short) HiddenNote(filter, withFeeds, Modifier.weight(1f), onFilter) },
             )
         }
     }

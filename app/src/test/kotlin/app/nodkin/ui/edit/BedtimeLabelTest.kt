@@ -13,6 +13,7 @@ import app.nodkin.data.toEntity
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.TimeZone
@@ -42,8 +43,10 @@ class BedtimeLabelTest {
         var seconds = LocalTime.parse(time).toSecondOfDay() - now.atOffset(ZoneOffset.UTC).toLocalTime().toSecondOfDay()
         if (seconds > 12 * 3600) seconds -= 24 * 3600
         if (seconds < -12 * 3600) seconds += 24 * 3600
-        val zone = ZoneOffset.ofTotalSeconds(seconds)
+        // Whole minutes, because Java quietly uses GMT for an offset with seconds.
+        val zone = ZoneOffset.ofTotalSeconds(Math.floorDiv(seconds, 60) * 60 + 60)
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        assertEquals(zone, ZoneId.systemDefault().rules.getOffset(Instant.now()))
         val born = now.atZone(zone).toLocalDate().minusWeeks(12)
         runBlocking { app.db.baby().put(Baby("Testbaby", born, null, false, null, LocalTime.of(19, 30)).toEntity(now)) }
         return zone

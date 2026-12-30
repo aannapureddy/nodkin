@@ -209,6 +209,8 @@ class BackupTest {
     @Test
     fun `only a backup with feeds needs the newer version`() = runTest {
         fill()
+        assertTrue("a bedtime label", "\"format\": 3," in backups.export())
+        db.sleeps().delete("d")
         assertTrue("\"format\": 1," in backups.export())
         db.feeds().put(feeds.first().toEntity())
         assertTrue("\"format\": 2," in backups.export())
@@ -221,7 +223,7 @@ class BackupTest {
         db.feeds().put(sideOnly.toEntity())
         assertEquals(null to null, db.feeds().all().single().let { it.leftSeconds to it.rightSeconds })
         val text = backups.export()
-        assertTrue("\"format\": 3," in text && "\"rightSeconds\": null" in text)
+        assertTrue("\"format\": 4," in text && "\"rightSeconds\": null" in text)
         backups.deleteEverything()
         backups.restore((backups.check(text) as BackupCheck.Good).backup)
         assertEquals(listOf(sideOnly), savedFeeds())

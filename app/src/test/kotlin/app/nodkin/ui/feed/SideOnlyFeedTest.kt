@@ -28,6 +28,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.test.core.app.ApplicationProvider
+import app.nodkin.FreshApp
 import app.nodkin.NodkinApp
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedReport
@@ -60,7 +61,8 @@ private class FreshModels(activity: ComponentActivity) : ViewModelStoreOwner, Ha
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = NodkinApp::class, qualifiers = "w411dp-h914dp-xxhdpi")
 class SideOnlyFeedTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 0) val fresh = FreshApp()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
     private val app = ApplicationProvider.getApplicationContext<NodkinApp>()
 
     private fun saved() = runBlocking { app.db.feeds().all() }
