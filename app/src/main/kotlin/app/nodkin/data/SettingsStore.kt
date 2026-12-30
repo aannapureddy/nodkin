@@ -48,6 +48,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             } else {
                 null
             },
+            bedtimeOn = prefs[BEDTIME_ALERT_ON] ?: true,
+            bedtimeLead = Duration.ofMinutes((prefs[BEDTIME_LEAD] ?: DEFAULT_BEDTIME_LEAD).toLong()),
         )
     }
 
@@ -55,6 +57,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         store.edit { prefs ->
             prefs[ALERTS_ON] = alerts.on
             prefs[LEAD] = alerts.lead.toMinutes().toInt()
+            prefs[BEDTIME_ALERT_ON] = alerts.bedtimeOn
+            prefs[BEDTIME_LEAD] = alerts.bedtimeLead.toMinutes().toInt()
             prefs[QUIET_ON] = alerts.quiet != null
             alerts.quiet?.let {
                 prefs[QUIET_FROM] = it.from.toSecondOfDay() / 60
@@ -94,8 +98,11 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     private companion object {
         val CLOCK = stringPreferencesKey("clock_format")
         const val DEFAULT_LEAD = 15
+        const val DEFAULT_BEDTIME_LEAD = 30
         val ALERTS_ON = booleanPreferencesKey("alerts_on")
         val LEAD = intPreferencesKey("alert_lead")
+        val BEDTIME_ALERT_ON = booleanPreferencesKey("bedtime_alert_on")
+        val BEDTIME_LEAD = intPreferencesKey("bedtime_alert_lead")
         val QUIET_ON = booleanPreferencesKey("quiet_on")
         val QUIET_FROM = intPreferencesKey("quiet_from")
         val QUIET_TO = intPreferencesKey("quiet_to")

@@ -3,6 +3,7 @@ package app.nodkin.alerts
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import app.nodkin.core.sleep.SleepType
 import app.nodkin.nodkin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,16 +40,28 @@ class NapAlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = context.nodkin.napAlerts.fire()
 }
 
-/** Sets the alarm again after a restart, even if the phone is never unlocked. */
+/** The bedtime alert's alarm, which can also go off before the first unlock. */
+class BedtimeAlertReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = context.nodkin.bedtimeAlerts.fire()
+}
+
+/** Sets the alarms again after a restart, even if the phone is never unlocked. */
 class LockedBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED) context.nodkin.napAlerts.rearm()
+        if (intent.action != Intent.ACTION_LOCKED_BOOT_COMPLETED) return
+        context.nodkin.napAlerts.rearm()
+        context.nodkin.bedtimeAlerts.rearm()
     }
 }
 
 /** Handles Start nap on the alert. */
 class StartNapReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = runAsync { context.nodkin.sleeps.start() }
+}
+
+/** Handles Start night sleep on the bedtime alert. The parent has said it is the night, whatever the time. */
+class StartNightReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = runAsync { context.nodkin.sleeps.start(SleepType.NIGHT) }
 }
 
 /** Turns the timer notification into the "still asleep?" question. */

@@ -39,6 +39,9 @@ enum class Place { CRIB, STROLLER, CAR, IN_ARMS }
 
 enum class Mood { HAPPY, CALM, FUSSY }
 
+/** After this long without a sleep, one was probably not logged, so nothing says how long the baby has been awake. */
+val LongestBelievableAwakeTime: Duration = Duration.ofHours(12)
+
 /**
  * The time between two clock readings, ignoring seconds, so 12:55 to 1:40 is always 45 minutes.
  * Use it wherever a length is shown beside its times.

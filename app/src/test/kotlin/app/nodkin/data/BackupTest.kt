@@ -65,7 +65,7 @@ class BackupTest {
     private val import = ImportEntity("i", 50, 1, ReplacedSleeps.write(listOf(replaced)), feedCount = 7)
     private val prediction = PredictionEntity("a", 900_123, 900_200, 5_000_000, 4_900_000, 2_000_000, 5, 81.5, true, false, 6_000, marginMinutes = 35, morning = "2030-01-20")
 
-    private val alerts = AlertSettings(on = false, lead = Duration.ofMinutes(20), quiet = QuietHours(LocalTime.of(19, 30), LocalTime.of(5, 0)))
+    private val alerts = AlertSettings(on = false, lead = Duration.ofMinutes(20), quiet = QuietHours(LocalTime.of(19, 30), LocalTime.of(5, 0)), bedtimeOn = false, bedtimeLead = Duration.ofMinutes(45))
 
     @Before
     fun open() {

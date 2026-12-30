@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import app.nodkin.R
 import app.nodkin.core.predict.BedtimeEstimate
 import app.nodkin.core.sleep.Age
+import app.nodkin.core.sleep.LongestBelievableAwakeTime
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
 import app.nodkin.core.sleep.clockLength
@@ -36,11 +37,8 @@ import app.nodkin.ui.feed.FeedCard
 import app.nodkin.ui.rememberNow
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
-import java.time.Duration
 import java.time.Instant
 
-/** After this long with nothing logged, the gap says more about logging than about the baby. */
-private val LongestBelievableAwakeTime: Duration = Duration.ofHours(12)
 
 @Composable
 fun HomeScreen(

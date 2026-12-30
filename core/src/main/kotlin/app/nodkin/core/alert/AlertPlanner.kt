@@ -1,6 +1,9 @@
 package app.nodkin.core.alert
 
+import app.nodkin.core.predict.BedtimeEstimate
 import app.nodkin.core.predict.Outlook
+import app.nodkin.core.sleep.LongestBelievableAwakeTime
+import app.nodkin.core.sleep.clockLength
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
@@ -16,14 +19,16 @@ data class AlertSettings(
     val on: Boolean = true,
     val lead: Duration = Duration.ofMinutes(15),
     val quiet: QuietHours? = null,
+    val bedtimeOn: Boolean = true,
+    val bedtimeLead: Duration = Duration.ofMinutes(30),
 )
 
-/** What to do about the nap alert right now. There is only ever one. */
+/** What to do about an alert right now. There is only ever one of each kind. */
 sealed interface AlertPlan {
     data object None : AlertPlan
     data class At(val time: Instant) : AlertPlan
 
-    /** The alert time has passed but the nap hasn't, so alert straight away. */
+    /** The alert time has passed but what it is about hasn't, so alert straight away. */
     data object Now : AlertPlan
 }
 
@@ -38,6 +43,24 @@ object AlertPlanner {
         return when {
             time > now -> AlertPlan.At(time)
             outlook.at > now && !alerted -> AlertPlan.Now
+            else -> AlertPlan.None
+        }
+    }
+
+    /**
+     * The same for tonight's [bedtime], while the baby is awake since [woke]. [sentAt] is when the last
+     * bedtime alert went out: only a sleep that ended after it allows another. Quiet hours don't
+     * count, because this alert has its own switch.
+     */
+    fun planBedtime(bedtime: BedtimeEstimate?, woke: Instant?, settings: AlertSettings, now: Instant, sentAt: Instant?): AlertPlan {
+        if (bedtime == null || woke == null || !settings.bedtimeOn) return AlertPlan.None
+        if (sentAt != null && woke <= sentAt) return AlertPlan.None
+        val time = bedtime.at.minus(settings.bedtimeLead)
+        // "Awake since" would be wrong if nothing has been logged all day.
+        if (clockLength(woke, maxOf(time, now)) >= LongestBelievableAwakeTime) return AlertPlan.None
+        return when {
+            time > now -> AlertPlan.At(time)
+            bedtime.at > now -> AlertPlan.Now
             else -> AlertPlan.None
         }
     }
