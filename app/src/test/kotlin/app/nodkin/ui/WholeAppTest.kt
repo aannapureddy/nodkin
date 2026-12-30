@@ -90,6 +90,19 @@ class WholeAppTest {
     }
 
     @Test
+    fun `Home shows tonight's bedtime during a nap, until a sleep may be the night`() {
+        val zone = makeIt("15:00")
+        runBlocking { app.sleeps.save(Sleep("nap", now.minusSeconds(1200), zone)) }
+        ActivityScenario.launch(MainActivity::class.java).use { wait("Bedtime 7:00 to 8:00 PM") }
+        runBlocking { app.sleeps.delete("nap") }
+        makeIt("20:20").let { runBlocking { app.sleeps.save(Sleep("late", now.minusSeconds(4 * 3600), it)) } }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            wait("Baby is awake")
+            assertEquals("7:30 PM has passed", 0, compose.onAllNodesWithText("Bedtime", substring = true).fetchSemanticsNodes().size)
+        }
+    }
+
+    @Test
     fun `what is hidden stays hidden until the app is closed`() {
         makeIt("15:00")
         ActivityScenario.launch(MainActivity::class.java).use { screen ->

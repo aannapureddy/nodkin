@@ -152,6 +152,31 @@ class BedtimeTest {
     }
 
     @Test
+    fun `after a short evening sleep, with a bedtime of her own, the window is the one between naps`() {
+        val own = baby.copy(usualBedtime = LocalTime.of(22, 0))
+        // 150 minutes awake before the first nap, and 80 between naps.
+        val history = (1L..9L).flatMap { day -> listOf("09:00", "11:30", "14:00", "16:30").map { time ->
+            val start = today.minusDays(day).atTime(LocalTime.parse(time)).atZone(zone).toInstant()
+            Sleep("$start", start, zone, start.plusSeconds(4200), zone, SleepType.NAP)
+        } } + (4L..9L).map { day ->
+            val start = today.minusDays(day + 1).atTime(22, 0).atZone(zone).toInstant()
+            Sleep("$start", start, zone, start.plusSeconds(8 * 3600 + 1800), zone, SleepType.NIGHT)
+        }
+        val evening = sleep("10T20:05", "10T20:40")
+        assertEquals(SleepType.NIGHT, evening.type)
+        val estimate = (Predictor(own).outlook(nights + history + evening) as Outlook.Bedtime).estimate
+        // 27 periods between naps: 27/32 x 80 + 5/32 x 90 = 81.6 minutes.
+        assertEquals(at("10T22:02"), estimate.at)
+    }
+
+    @Test
+    fun `up for the day in the evening is not the night`() {
+        val up = sleep("10T19:00", "10T20:40").copy(upForDay = true, type = SleepType.NIGHT)
+        assertEquals(at("10T22:00"), bedtime(up))
+        assertEquals(at("10T22:30"), bedtime(sleep("10T20:45", "10T22:00").copy(upForDay = true)))
+    }
+
+    @Test
     fun `the learned bedtime changes no nap estimate and no label`() {
         val history = (1L..9L).flatMap { day -> listOf("09:00", "11:30", "14:00", "16:30").map { time ->
             val start = today.minusDays(day).atTime(LocalTime.parse(time)).atZone(zone).toInstant()
