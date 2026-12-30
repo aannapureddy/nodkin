@@ -11,6 +11,7 @@ import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.huckleberry.Csv
 import app.nodkin.core.predict.BabyFacts
 import app.nodkin.core.predict.PredictionConfig
+import app.nodkin.core.predict.ShownEstimate
 import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.Sleep
@@ -21,6 +22,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReportsTest {
@@ -88,11 +90,21 @@ class ReportsTest {
 
     @Test
     fun `what was shown at the time is what gets judged`() {
-        val shown = mapOf("n18" to ShownEstimate(at(19, "07:20"), at(19, "07:45")))
+        val shown = mapOf("n18" to ShownEstimate(at(19, "07:20"), at(19, "07:45"), Duration.ofMinutes(15)))
         val accuracy = checkNotNull(report(sleeps, shown).accuracy)
         // Errors are now 0, 15 and 40.
         assertEquals(15.0, accuracy.medianError, 0.0)
         assertEquals(2, accuracy.insideRange)
+    }
+
+    @Test
+    fun `only naps in the chosen days are judged`() {
+        val old = sleeps.map { it.copy(id = "old ${it.id}", start = it.start.minus(Duration.ofDays(14)), end = it.end?.minus(Duration.ofDays(14))) }
+        // Old enough to have had estimates then too.
+        val older = Reports(BabyFacts(today.minusMonths(4).minusDays(20)))
+        fun judged(length: Int) = checkNotNull(older.report(old + sleeps, emptyMap(), today, length, zone, now).accuracy).sleeps
+        assertTrue(judged(7) > 0)
+        assertEquals(judged(7) * 2, judged(21))
     }
 
     @Test

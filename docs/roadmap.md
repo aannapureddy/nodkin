@@ -13,6 +13,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.10.0 | Naps and night sleep shown separately; night starts around the usual bedtime | Done |
 | 0.11.0 | A past feed can be saved with only a side | Done |
 | 0.12.0 | Setup offers import, restore or skip after the baby's details | Done |
+| 0.13.0 | The nap range is as wide as its record says it should be | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## How calendar days work

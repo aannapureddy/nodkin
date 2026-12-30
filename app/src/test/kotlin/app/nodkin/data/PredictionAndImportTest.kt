@@ -4,19 +4,26 @@ import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.nodkin.core.alert.AlertPlan
+import app.nodkin.core.alert.AlertPlanner
+import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedKind
 import app.nodkin.core.feed.FeedSource
 import app.nodkin.core.huckleberry.HuckleberryFile
 import app.nodkin.core.huckleberry.ImportChoices
 import app.nodkin.core.predict.Outlook
+import app.nodkin.core.predict.Predictor
+import app.nodkin.core.sleep.Day
 import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.sleep.SleepType
 import java.io.File
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
@@ -204,10 +211,94 @@ class PredictionAndImportTest {
 
     @Test
     fun `an import is labelled by the saved bedtime`() = runTest {
-        db.baby().put(Baby("Test", LocalDate.of(2030, 2, 15), usualBedtime = java.time.LocalTime.of(19, 30)).toEntity(now))
+        db.baby().put(Baby("Test", LocalDate.of(2030, 2, 15), usualBedtime = LocalTime.of(19, 30)).toEntity(now))
         val file = checkNotNull(HuckleberryFile.read("Type,Start,End,Duration\nSleep,2030-04-30 19:05,2030-04-30 23:05,04:00"))
         val imports = ImportRepository(db, clock) {}
         val sleep = imports.preview(file, zone, ImportChoices()).sleeps.sleeps.single()
-        assertEquals(app.nodkin.core.sleep.SleepType.NIGHT to app.nodkin.core.sleep.SleepType.NAP, sleep.type to sleep.typeForEstimates)
+        assertEquals(SleepType.NIGHT to SleepType.NAP, sleep.type to sleep.typeForEstimates)
+    }
+
+    /** Five days of naps 90 minutes after waking, each with an estimate that was off by 2, 4, 6 and so on up to 40 minutes. */
+    private suspend fun fillRecord() {
+        db.baby().put(Baby("Test", LocalDate.of(2030, 2, 15)).toEntity(now))
+        val misses = (2L..40L step 2).iterator()
+        fun day(ago: Long) = at("06:30").atZone(zone).minusDays(ago)
+        (5L downTo 0L).forEach { ago ->
+            var last = Sleep("night$ago", day(ago).minusHours(10).toInstant(), zone, day(ago).toInstant(), zone, SleepType.NIGHT)
+            db.sleeps().put(last.toEntity())
+            if (ago == 0L) return@forEach
+            repeat(4) { index ->
+                val woke = last.end!!
+                val start = woke.plus(Duration.ofMinutes(90))
+                db.predictions().put(PredictionEntity(last.id, woke.toEpochMilli(), 0, start.plus(Duration.ofMinutes(misses.next())).toEpochMilli(), null, null, 5, 90.0, false, false, null))
+                last = Sleep("nap$ago-$index", start, zone, start.plus(Duration.ofMinutes(40)), zone, SleepType.NAP)
+                db.sleeps().put(last.toEntity())
+            }
+        }
+    }
+
+    @Test
+    fun `the range still updates each morning when a night is labelled only after stopping it`() = runTest {
+        db.baby().put(Baby("Test", LocalDate.of(2030, 1, 1)).toEntity(now))
+        val ranges = mutableListOf<Long>()
+        fun on(day: Long, time: String) = LocalDate.of(2030, 5, 1).plusDays(day).atTime(LocalTime.parse(time)).atZone(zone).toInstant()
+        for (day in 1L..10L) {
+            // Asleep before 8 PM, so the clock calls it a nap until the parent says otherwise.
+            now = on(day - 1, "19:00")
+            var last = (sleeps.start() as SaveResult.Saved).sleep
+            now = on(day, "06:30")
+            sleeps.stop(last.id)
+            predictions.update()
+            now = on(day, "06:31")
+            sleeps.save(checkNotNull(sleeps.byId(last.id)).chosen(SleepType.NIGHT))
+            val nap = predictions.update()?.outlook as Outlook.Nap
+            ranges += nap.margin.toMinutes()
+            assertEquals(LocalDate.of(2030, 5, 1).plusDays(day).toString(), db.predictions().bySleep(last.id)?.morning)
+            // In turn far too soon and far too late, so the estimates miss by a lot.
+            repeat(4) { index ->
+                now = now.plus(Duration.ofMinutes(if (index % 2 == 0) 50 else 140))
+                last = (sleeps.start() as SaveResult.Saved).sleep
+                now = now.plus(Duration.ofMinutes(40))
+                sleeps.stop(last.id)
+                assertEquals("the same all day", ranges.last(), (predictions.update()?.outlook as? Outlook.Nap)?.margin?.toMinutes() ?: ranges.last())
+            }
+        }
+        assertEquals("five scores a day, so 20 after four days", List(4) { 15L }, ranges.take(4))
+        assertTrue("$ranges", ranges.drop(4).all { it > 15 })
+    }
+
+    @Test
+    fun `the range follows its record, and the estimate and alert don't move`() = runTest {
+        now = at("06:40")
+        fillRecord()
+        val saved = db.predictions().all()
+        val nap = predictions.update()?.outlook as Outlook.Nap
+        assertEquals(35, nap.margin.toMinutes())
+        assertEquals("Home shows the same", nap, predictions.current.first()?.outlook)
+
+        // As it was worked out before the range could change.
+        val before = Predictor(checkNotNull(db.baby().get()).toModel().facts()).outlook(db.sleeps().all().map { it.toModel() }) as Outlook.Nap
+        assertEquals(before, nap.copy(margin = before.margin))
+        val alert = AlertPlanner.plan(before, AlertSettings(), now, zone, false)
+        assertTrue(alert is AlertPlan.At)
+        assertEquals(alert, AlertPlanner.plan(nap, AlertSettings(), now, zone, false))
+
+        // Deleting an old nap leaves 19, but today's range has been shown.
+        val old = db.sleeps().all().first { it.id.startsWith("nap") && it.id.endsWith("-1") }
+        val estimate = checkNotNull(db.predictions().bySleep(old.id))
+        db.sleeps().delete(old.id)
+        assertEquals(35, (predictions.update()?.outlook as Outlook.Nap).margin.toMinutes())
+        db.sleeps().put(old)
+        db.predictions().put(estimate)
+        assertEquals(nap, predictions.update()?.outlook)
+
+        // Reports judges today's nap by the 35 minutes shown, and the older ones by the 15 they had.
+        val today = db.predictions().bySleep("night0")
+        assertEquals(35L to before.at.toEpochMilli(), today?.marginMinutes to today?.predictedMs)
+        assertEquals(saved.map { it.sleepId to it.predictedMs }, db.predictions().all().filter { it.sleepId != "night0" }.map { it.sleepId to it.predictedMs })
+        now = nap.at.plus(Duration.ofMinutes(30))
+        sleeps.start()
+        val report = ReportRepository(db, settings, clock).watch(Day(now.atZone(zone).toLocalDate(), zone), 7).first()
+        assertEquals("7 of 20, and today's", 8 to 21, report?.accuracy?.let { it.insideRange to it.sleeps })
     }
 }

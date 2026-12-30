@@ -7,6 +7,18 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
+/**
+ * The "Up for the day" tap, or the end of the first night sleep that ends at 6:00 AM or later.
+ * Sleeps from the afternoon on belong to the coming night, so they can't be this morning's.
+ */
+fun morningWakeUp(sleeps: List<Sleep>, date: LocalDate, zone: ZoneId): Instant? {
+    val noon = date.atTime(LocalTime.NOON).atZone(zone).toInstant()
+    val ended = sleeps.filter { it.end?.atZone(zone)?.toLocalDate() == date && it.start < noon }.sortedBy { it.end }
+    val tapped = ended.lastOrNull { it.upForDay && it.end!! < noon }
+    val slept = ended.firstOrNull { it.type == SleepType.NIGHT && it.end!!.atZone(zone).toLocalTime() >= SleepType.NIGHT_ENDS }
+    return (tapped ?: slept)?.end
+}
+
 /** One day in the calendar, from one morning to the next. Only the calendar uses it: reports keep to midnight. */
 data class DayPage(
     val date: LocalDate,
@@ -47,17 +59,7 @@ class CalendarPages(
         if (now < start(date) || (wakeUp(date) == null && now < dayAfter(start(date.minusDays(1))))) date.minusDays(1) else date
     }
 
-    /**
-     * The "Up for the day" tap, or the end of the first night sleep that ends at 6:00 AM or later.
-     * Sleeps from the afternoon on belong to the coming night, so they can't be this morning's.
-     */
-    fun wakeUp(date: LocalDate): Instant? {
-        val noon = date.atTime(LocalTime.NOON).atZone(zone).toInstant()
-        val ended = sleeps.filter { it.end?.atZone(zone)?.toLocalDate() == date && it.start < noon }.sortedBy { it.end }
-        val tapped = ended.lastOrNull { it.upForDay && it.end!! < noon }
-        val slept = ended.firstOrNull { it.type == SleepType.NIGHT && it.end!!.atZone(zone).toLocalTime() >= SleepType.NIGHT_ENDS }
-        return (tapped ?: slept)?.end
-    }
+    fun wakeUp(date: LocalDate): Instant? = morningWakeUp(sleeps, date, zone)
 
     fun page(date: LocalDate): DayPage = page(date, start(date), end(date))
 

@@ -10,6 +10,7 @@ import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.SleepType
 import java.io.File
+import java.time.Duration
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -139,6 +140,23 @@ class MigrationTest {
         // Measured as nothing, which is not the same as not recorded.
         assertEquals(listOf<Any?>(0L, "i", true), listOf(tapped.leftSeconds, tapped.importId, tapped.toModel().timeRecorded))
         assertEquals(3.5, bottle.amount)
+        db.close()
+    }
+
+    @Test
+    fun `version 6 keeps every estimate, shown with 15 minutes either side`() = runTest {
+        create(
+            6,
+            "INSERT INTO sleep VALUES ('a', 1000, 'America/Los_Angeles', 900123, 'Asia/Kolkata', 'NIGHT', 'CAR', 'HAPPY', 'note', 5, 6, 1, 'i', 'NAP')",
+            "INSERT INTO prediction VALUES ('a', 900123, 900200, 5000000, 4900000, 2000000, 5, 81.5, 1, 0, 6000)",
+            "INSERT INTO feed VALUES ('f', 'BREAST', 1000, 'America/Los_Angeles', 1000, NULL, NULL, 'RIGHT', NULL, NULL, NULL, '', 'TYPED', 5, 6, NULL, NULL, NULL)",
+        )
+        val db = NodkinDatabase.open(app)
+        val made = db.predictions().all()
+        assertEquals(listOf(PredictionEntity("a", 900123, 900200, 5000000, 4900000, 2000000, 5, 81.5, true, false, 6000, null)), made)
+        assertEquals(Duration.ofMinutes(15), made.shown().getValue("a").margin)
+        assertEquals(SleepType.NAP, db.sleeps().all().single().clockType)
+        assertEquals(false, db.feeds().all().single().toModel().timeRecorded)
         db.close()
     }
 }

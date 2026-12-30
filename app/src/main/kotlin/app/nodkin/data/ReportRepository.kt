@@ -5,7 +5,6 @@ import app.nodkin.core.predict.PredictionConfig
 import app.nodkin.core.report.RecordsCsv
 import app.nodkin.core.report.Report
 import app.nodkin.core.report.Reports
-import app.nodkin.core.report.ShownEstimate
 import app.nodkin.core.sleep.Day
 import java.time.Clock
 import java.time.Duration
@@ -22,11 +21,8 @@ class ReportRepository(private val db: NodkinDatabase, private val settings: Set
         combine(db.baby().watch(), db.sleeps().watchAll(), db.predictions().watchAll(), settings.manualWindow) { baby, sleeps, log, manual ->
             baby?.let {
                 val config = PredictionConfig(manualWindow = manual?.let { minutes -> Duration.ofMinutes(minutes.toLong()) })
-                val shown = log.associate { row ->
-                    row.sleepId to ShownEstimate(Instant.ofEpochMilli(row.predictedMs), row.ageOnlyMs?.let(Instant::ofEpochMilli))
-                }
                 Reports(it.toModel().facts(), config)
-                    .report(sleeps.map(SleepEntity::toModel), shown, today.date, length, today.zone, clock.instant())
+                    .report(sleeps.map(SleepEntity::toModel), log.shown(), today.date, length, today.zone, clock.instant())
             }
         }.flowOn(Dispatchers.Default)
 
