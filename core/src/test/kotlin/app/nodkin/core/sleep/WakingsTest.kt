@@ -137,6 +137,39 @@ class WakingsTest {
     }
 
     @Test
+    fun `nights slept far away stay whole`() {
+        for ((slept, viewed) in listOf("Europe/Paris" to "America/Los_Angeles", "Asia/Kolkata" to "America/Los_Angeles", "Asia/Kolkata" to "America/New_York", "Asia/Tokyo" to "America/New_York", "Asia/Tokyo" to "America/Chicago", "Europe/London" to "America/New_York", "America/New_York" to "America/Los_Angeles")) {
+            val there = ZoneId.of(slept)
+            fun part(date: LocalDate, from: String, to: String): Sleep {
+                fun at(time: String) = date.plusDays(if (time < "12:00") 1 else 0).atTime(LocalTime.parse(time)).atZone(there).toInstant()
+                return Sleep("$date $from", at(from), there, at(to), there, SleepType.NIGHT)
+            }
+            val dates = (0L..2L).map(monday::plusDays)
+            val sleeps = dates.flatMap { listOf(part(it, "20:30", "01:10"), part(it, "01:35", "04:20"), part(it, "04:40", "06:50")) }
+            val home = ZoneId.of(viewed)
+            val pages = CalendarPages(sleeps, home, null, monday.plusDays(6).atStartOfDay(home).toInstant())
+            val nights = (-2L..4L).mapNotNull { pages.page(monday.plusDays(it)).night(sleeps, now) }
+            // 8:30 PM in Tokyo is 5:30 AM in Chicago, before the page turns, so there the whole night counts a day earlier.
+            val listed = if (viewed == "America/Chicago") dates.map { it.minusDays(1) } else dates
+            assertEquals("$slept from $viewed", listed.map { Triple(it, minutes(575), 2) }, nights.map { Triple(it.date, it.asleep, it.wakings.size) })
+        }
+    }
+
+    @Test
+    fun `the end of a night counts toward it even when its beginning isn't logged`() {
+        val sleeps = listOf(night("08T05:05", "08T05:50"))
+        val pages = CalendarPages(sleeps, zone, LocalTime.of(6, 0), now)
+        assertEquals(listOf(45L, null), listOf(monday, monday.plusDays(1)).map { pages.page(it).night(sleeps, now)?.asleep?.toMinutes() })
+    }
+
+    @Test
+    fun `sleeping again after up for the day belongs to the new day`() {
+        val sleeps = listOf(night("07T20:30", "08T05:20", up = true), night("08T05:40", "08T07:00"))
+        val pages = CalendarPages(sleeps, zone, null, now)
+        assertEquals(listOf(530L, 80L), listOf(monday, monday.plusDays(1)).map { pages.page(it).night(sleeps, now)?.asleep?.toMinutes() })
+    }
+
+    @Test
     fun `joining keeps where the night began`() {
         val tokyo = ZoneId.of("Asia/Tokyo")
         val before = night("07T20:30", "08T02:00").copy(startZone = tokyo, place = Place.CRIB, mood = Mood.CALM, createdAt = at("07T20:31"))
