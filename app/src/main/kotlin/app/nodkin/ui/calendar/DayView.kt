@@ -15,15 +15,19 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -111,6 +115,10 @@ fun DayView(
     val minute = now.truncatedTo(ChronoUnit.MINUTES)
     val planned = remember(prediction, minute, isToday, filter.naps) { if (isToday && filter.naps) prediction?.restOfDay(minute).orEmpty() else emptyList() }
 
+    val gaps = day.gaps(parts, now).filter { gap -> wakings.none { it.from < gap.to && it.to > gap.from } }
+    val pastNap = stringResource(R.string.add_past_nap)
+    val addPastNap = { onAdd(Day.suggestNap(gaps, day.date, day.zone, prediction?.baby?.usualBedtime, now)) }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
             Totals(day, isToday, sleeps, parts.isEmpty(), filter, now, Modifier.weight(1f))
@@ -131,15 +139,15 @@ fun DayView(
             LaunchedEffect(day.date, day.start) {
                 // Open on the morning, or on the present once it is after midnight.
                 val afterMidnight = isToday && now.atZone(day.zone).toLocalDate() > day.date
-                val focus = if (afterMidnight) heightOf(Duration.between(day.start, now)) - view * 0.65f else 0.dp
+                val focus = if (afterMidnight) heightOf(Duration.between(day.start, now)) - view * 0.75f else 0.dp
                 scroll.scrollTo(with(density) { focus.coerceAtLeast(0.dp).roundToPx() })
             }
             Box(
                 Modifier.fillMaxWidth().verticalScroll(scroll).height(heightOf(Duration.between(day.start, day.end)) + 24.dp),
             ) {
                 Hours(day)
-                day.gaps(parts, now).filter { gap -> wakings.none { it.from < gap.to && it.to > gap.from } }.forEach { gap -> GapArea(day, gap, end, onAdd) }
-                planned.forEach { PlannedNapBlock(day, it, end) }
+                gaps.forEach { gap -> GapArea(day, gap, end, onAdd) }
+                planned.forEachIndexed { index, nap -> PlannedNapBlock(day, nap, end, isNext = index == 0) }
                 if (isToday && filter.nights) prediction?.bedtime?.let { PlannedBedtime(day, it, minute, end) }
                 // Before the current time, which covers it when they are close.
                 day.midnight?.let { NewDate(day, it) }
@@ -161,6 +169,22 @@ fun DayView(
                 wakings.forEach { WakingArea(day, it, now, end) { onOpenWaking(it) } }
                 feeds?.let { FeedLane(day, it, now, onOpenFeed) }
             }
+            // A short window has no room for a row of its own.
+            if (!headings) {
+                TextButton(
+                    addPastNap,
+                    Modifier.align(Alignment.BottomEnd).size(48.dp).semantics { contentDescription = pastNap },
+                    colors = ButtonDefaults.textButtonColors(containerColor = NodkinColors.Panel, contentColor = NodkinColors.Sleep),
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text("+", style = NodkinText.BodyBold) }
+            }
+        }
+        if (headings) {
+            TextButton(
+                addPastNap,
+                Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = NodkinColors.Sleep),
+            ) { Text(pastNap, style = NodkinText.Body) }
         }
     }
 }
@@ -402,10 +426,12 @@ private fun clearOfMidnight(day: DayPage, part: DayPart, height: Dp, lineHeight:
 
 /** A nap that may come later. Dashed, because it is only an estimate. */
 @Composable
-private fun PlannedNapBlock(day: DayPage, nap: PlannedNap, end: Dp) {
+private fun PlannedNapBlock(day: DayPage, nap: PlannedNap, end: Dp, isNext: Boolean) {
     val words = LocalTimeText.current
-    val text = if (end > 0.dp) stringResource(R.string.likely, words.shortTime(nap.at)) else stringResource(R.string.likely_around, words.time(nap.at))
-    PlannedBlock(day, nap.at, nap.length, text, end)
+    // Each later nap builds on the guesses before it.
+    val spoken = stringResource(if (isNext) R.string.likely_around else R.string.rough_guess_around, words.time(nap.at))
+    val text = if (end > 0.dp) stringResource(if (isNext) R.string.likely else R.string.rough_guess, words.shortTime(nap.at)) else spoken
+    PlannedBlock(day, nap.at, nap.length, text, end, spoken)
 }
 
 /** Where the day's plan ends. Like an overdue nap, a bedtime that has passed could be any time now. */
@@ -440,7 +466,16 @@ private fun PlannedBlock(day: DayPage, at: Instant, length: Duration, text: Stri
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(text, Modifier.semantics { contentDescription = spoken }, style = NodkinText.Small, color = NodkinColors.Sleep, maxLines = 1)
+        Text(
+            text,
+            Modifier.semantics { contentDescription = spoken },
+            style = NodkinText.Small,
+            color = NodkinColors.Sleep,
+            // Whole at large text sizes too.
+            autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = NodkinText.Small.fontSize),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

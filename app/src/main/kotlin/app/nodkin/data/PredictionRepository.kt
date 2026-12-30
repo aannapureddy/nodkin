@@ -29,7 +29,7 @@ val ShownMarginMinutes = PredictionConfig().run { margin.toMinutes()..widestMarg
 /** The next nap and tonight's bedtime, and what they were worked out from. */
 data class Prediction(
     val outlook: Outlook,
-    private val baby: Baby,
+    val baby: Baby,
     private val config: PredictionConfig,
     private val sleeps: List<Sleep>,
     /** The date of the morning wake-up that the range was settled at. */

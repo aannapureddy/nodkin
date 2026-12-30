@@ -135,6 +135,25 @@ class WholeAppTest {
         }
     }
 
+    @Test
+    fun `a past nap is added from Calendar, today and on an earlier day`() {
+        val zone = makeIt("15:00")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openCalendar()
+            for (daysAgo in 0L..1L) {
+                if (daysAgo == 1L) compose.onNodeWithContentDescription("Previous day").performClick()
+                wait("Add a past nap")
+                compose.onNodeWithText("Add a past nap").performClick()
+                wait("Save sleep")
+                compose.onNodeWithText("Save sleep").performClick()
+                val date = now.atZone(zone).toLocalDate().minusDays(daysAgo)
+                compose.waitUntil(10_000) { runBlocking { app.db.sleeps().all() }.any { Instant.ofEpochMilli(it.startMs).atZone(zone).toLocalDate() == date } }
+                assertEquals(SleepType.NAP, runBlocking { app.db.sleeps().all() }.single { Instant.ofEpochMilli(it.startMs).atZone(zone).toLocalDate() == date }.type)
+                wait("Day")
+            }
+        }
+    }
+
     private fun openCalendar() {
         wait("Calendar")
         compose.onNodeWithText("Calendar").performClick()
@@ -171,6 +190,7 @@ class WholeAppTest {
                 val window = "$size x$scale"
                 ActivityScenario.launch(MainActivity::class.java).use {
                     openCalendar()
+                    compose.onNodeWithContentDescription("Add a past nap").assertIsDisplayed()
                     val all = roomForDay()
                     toggle("Nights").performClick()
                     wait("Nights hidden")

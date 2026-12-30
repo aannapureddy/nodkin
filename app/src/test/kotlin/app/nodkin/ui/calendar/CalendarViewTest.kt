@@ -8,11 +8,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedRules
@@ -36,6 +40,7 @@ import app.nodkin.data.ClockFormat
 import app.nodkin.data.Prediction
 import app.nodkin.data.facts
 import app.nodkin.ui.LocalTimeText
+import app.nodkin.ui.TimeText
 import app.nodkin.ui.rememberTimeText
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinTheme
@@ -159,6 +164,52 @@ class CalendarViewTest {
     }
 
     @Test
+    fun `a past nap can be added without finding a gap`() {
+        var added: Gap? = null
+        show(listOf(lastNight, nap), "07T18:00", onAdd = { added = it })
+        compose.onNodeWithText("Add a past nap").assertIsDisplayed().performClick()
+        // 10:15 AM to 6 PM is the longest stretch.
+        assertEquals(Gap(at("07T13:50"), at("07T14:20")), added)
+    }
+
+    @Test
+    fun `only the next nap is likely, and the rest are rough guesses, drawn and spoken`() {
+        val now = at("07T09:00")
+        val sleeps = listOf(lastNight)
+        val baby = Baby("Testbaby", monday.minusMonths(6))
+        val prediction = Prediction(Predictor(baby.facts()).outlook(sleeps), baby, PredictionConfig(), sleeps)
+        val times = prediction.restOfDay(now).map { it.at }
+        assertTrue("$times", times.size > 2)
+        val feeds = mutableStateOf<List<Feed>?>(null)
+        val fontScale = mutableStateOf(1f)
+        val pages = CalendarPages(sleeps, zone, null, now)
+        lateinit var words: TimeText
+        compose.setContent {
+            NodkinTheme {
+                words = rememberTimeText(ClockFormat.HOURS_12, zone)
+                CompositionLocalProvider(LocalTimeText provides words, LocalDensity provides Density(LocalDensity.current.density, fontScale.value)) {
+                    Box(Modifier.width(312.dp)) { DayView(pages.page(monday), true, sleeps, feeds.value, prediction, now, {}, {}, {}) }
+                }
+            }
+        }
+        for (scale in listOf(1f, 2f)) {
+            fontScale.value = scale
+            for (withFeeds in listOf(false, true)) {
+                feeds.value = if (withFeeds) emptyList() else null
+                compose.waitForIdle()
+                times.forEachIndexed { index, time ->
+                    val spoken = if (index == 0) "Likely around" else "Rough guess, around"
+                    val drawn = if (withFeeds) (if (index == 0) "Likely " else "Rough guess ") + words.shortTime(time) else "$spoken ${words.time(time)}"
+                    val shown = mutableListOf<TextLayoutResult>()
+                    compose.onNodeWithContentDescription("$spoken ${words.time(time)}").assert(hasText(drawn))
+                        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(shown) }
+                    assertFalse("$drawn at $scale", shown.single().hasVisualOverflow)
+                }
+            }
+        }
+    }
+
+    @Test
     fun `planned naps hide with naps`() {
         val now = at("07T09:00")
         val sleeps = listOf(lastNight)
@@ -173,7 +224,7 @@ class CalendarViewTest {
                 }
             }
         }
-        fun planned() = compose.onAllNodesWithText("Likely", substring = true).fetchSemanticsNodes().size
+        fun planned() = listOf("Likely", "Rough guess").sumOf { compose.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().size }
         assertTrue(planned() > 0)
         filter.value = CalendarFilter(naps = false)
         assertEquals(0, planned())

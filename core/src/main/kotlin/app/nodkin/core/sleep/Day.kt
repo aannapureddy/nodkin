@@ -3,7 +3,9 @@ package app.nodkin.core.sleep
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** The part of a sleep that falls on one day. The sleep itself stays whole. */
 data class DayPart(val sleep: Sleep, val from: Instant, val to: Instant) {
@@ -55,6 +57,20 @@ data class Day(val date: LocalDate, val zone: ZoneId) : Stretch {
             val latestStart = maxOf(gap.from, gap.to.minus(SuggestedNap))
             val from = rounded.coerceIn(gap.from, latestStart)
             return Gap(from, minOf(from.plus(SuggestedNap), gap.to))
+        }
+
+        /**
+         * The times to offer for a nap that was forgotten on [date]: the middle of the longest daytime
+         * stretch with nothing logged, because that is where one is most likely missing. With no such
+         * stretch, the half hour before [now].
+         */
+        fun suggestNap(gaps: List<Gap>, date: LocalDate, zone: ZoneId, usualBedtime: LocalTime?, now: Instant): Gap {
+            val morning = date.atTime(SleepType.NIGHT_ENDS).atZone(zone).toInstant()
+            val evening = date.atTime(SleepType.NIGHT_STARTS).atZone(zone).toInstant()
+            val longest = gaps.map { Gap(maxOf(it.from, morning), minOf(it.to, evening)) }.filter { it.to > it.from }.maxByOrNull { Duration.between(it.from, it.to) }
+            val offered = longest?.let { suggest(it, it.from.plus(Duration.between(it.from, it.to).minus(SuggestedNap).dividedBy(2))) }
+            return offered?.takeIf { SleepType.guess(it.from, zone, usualBedtime) == SleepType.NAP }
+                ?: now.truncatedTo(ChronoUnit.MINUTES).let { Gap(it.minus(SuggestedNap), it) }
         }
     }
 }

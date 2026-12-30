@@ -122,7 +122,10 @@
     <string name="nights_and_feeds_hidden">Nights and feeds hidden</string>
     <string name="add_between">Add a sleep, %1$s</string>
 
+    <string name="add_past_nap">Add a past nap</string>
     <string name="likely">Likely %1$s</string>
+    <string name="rough_guess">Rough guess %1$s</string>
+    <string name="rough_guess_around">Rough guess, around %1$s</string>
     <string name="lane_sleep">Sleep</string>
     <string name="lane_side_length">%1$s %2$s</string>
     <string name="lane_left">L %1$s</string>
