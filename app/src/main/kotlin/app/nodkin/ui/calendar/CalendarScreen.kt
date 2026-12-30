@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -88,6 +89,8 @@ fun CalendarScreen(
         val title = when {
             week && date == today -> stringResource(R.string.last_7_days)
             week -> stringResource(R.string.range, words.shortDate(first), words.shortDate(date))
+            // The whole date only fits beside the buttons in a wide window.
+            short && !oneRow && date < today.minusDays(1) -> words.shortDate(date)
             else -> words.day(date, today)
         }
         val withFeeds = !week && state.feeds.shown
@@ -106,9 +109,11 @@ fun CalendarScreen(
                 Text(
                     title,
                     Modifier.weight(1.2f).semantics { heading() },
-                    style = NodkinText.Title,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = NodkinText.Title.fontSize),
-                    maxLines = if (oneRow) 1 else 2,
+                    style = NodkinText.Title.copy(lineHeight = 1.2.em),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = NodkinText.Title.fontSize),
+                    // Only a week's dates are short enough words to break well.
+                    maxLines = if (week && !oneRow) 2 else 1,
+                    softWrap = week && !oneRow,
                 )
                 arrows()
                 dayOrWeek(Modifier.weight(if (oneRow) 1.2f else 1.8f))

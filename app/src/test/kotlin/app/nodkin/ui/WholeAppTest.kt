@@ -1,14 +1,18 @@
 package app.nodkin.ui
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -131,12 +135,12 @@ class WholeAppTest {
             .maxOf { with(it.layoutInfo.density) { it.size.height.toDp() } }
     }
 
-    /** The size its name is drawn at, once it is sure to be whole and on one line. */
-    private fun nameIsWhole(name: String, window: String) {
+    /** The size its name is drawn at, once it is sure to be whole and on so many [lines]. */
+    private fun nameIsWhole(name: String, window: String, lines: Int = 1) {
         val shown = mutableListOf<TextLayoutResult>()
         compose.onAllNodesWithText(name, useUnmergedTree = true)[0].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(shown) }
         val text = shown.single()
-        assertTrue("$name in $window", !text.didOverflowWidth && text.lineCount == 1 && text.size.width > 0)
+        assertTrue("$name in $window", !text.hasVisualOverflow && text.lineCount <= lines && text.size.width > 0)
         val size = text.layoutInput.style.fontSize
         assertTrue("$name is $size in $window", size.value * RuntimeEnvironment.getFontScale() >= 11f)
     }
@@ -155,13 +159,24 @@ class WholeAppTest {
                     val all = roomForDay()
                     toggle("Nights").performClick()
                     wait("Nights hidden")
-                    listOf("Day", "Week", "Naps", "Nights", "Feeds").forEach { nameIsWhole(it, window) }
+                    listOf("Today", "Day", "Week", "Naps", "Nights", "Feeds").forEach { nameIsWhole(it, window) }
                     val fewest = if (size.substringAfter('w').substringBefore("dp").toInt() >= 700) 120.dp else 64.dp
                     assertTrue("the day has $all, then ${roomForDay()}, in $window", minOf(all, roomForDay()) >= fewest)
                     compose.onNodeWithText("Show all").assertIsDisplayed()
-                    // Week and an empty page say it too.
+                    toggle("Naps").performClick()
+                    toggle("Feeds").performClick()
+                    wait("Nothing selected")
+                    compose.onNodeWithText("Show all").performClick()
+                    toggle("Nights").performClick()
+                    wait("Nights hidden")
+                    // Two days ago is a date, which is longer than "Today".
+                    repeat(2) { compose.onNodeWithContentDescription("Previous day").performClick() }
+                    compose.waitUntil(10_000) { compose.onAllNodesWithText("Today").fetchSemanticsNodes().isEmpty() }
+                    nameIsWhole(compose.onNode(isHeading()).fetchSemanticsNode().config[SemanticsProperties.Text].single().text, window)
+                    // Week says it too.
                     compose.onNodeWithText("Week").performClick()
-                    wait("Last 7 days")
+                    compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Previous week").fetchSemanticsNodes().isNotEmpty() }
+                    nameIsWhole(compose.onNode(isHeading()).fetchSemanticsNode().config[SemanticsProperties.Text].single().text, window, lines = 2)
                     compose.onNodeWithText("Nights hidden").assertIsDisplayed()
                     toggle("Naps").performClick()
                     wait("Nothing selected")
