@@ -50,7 +50,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 
 - `BedtimeAlerts` works like `NapAlerts`: one alarm, what it will say saved where it can be read before the first unlock, set again after a restart. They share a notification channel, so they share a sound.
 - It follows the estimate shown on Home, even while a nap comes next: a missed last nap still gets its bedtime alert. It takes a nap alert that is still showing off the screen.
-- Once sent, only a sleep that ended after it allows another. Corrections and past naps don't.
+- Once sent, only a wake-up later than that allows another. Correcting an earlier one or adding a past nap doesn't. One sent while the phone's clock was wrong doesn't count.
 - None if the last logged wake-up would be 12 hours or more before it, because "Awake since" would be wrong.
 - "Start night sleep" always records a night, for estimates too.
 

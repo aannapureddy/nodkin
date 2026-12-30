@@ -9,6 +9,7 @@ import app.nodkin.core.predict.BedtimeEstimate
 import app.nodkin.core.predict.Outlook
 import app.nodkin.ui.TimeText
 import java.time.Clock
+import java.time.Duration
 
 /** Keeps at most one alarm set, for the alert before tonight's bedtime, and shows the alert when it fires. */
 class BedtimeAlerts(
@@ -28,7 +29,8 @@ class BedtimeAlerts(
             is Outlook.Bedtime -> outlook.after to outlook.woke
             else -> null to null
         }
-        val sentAt = store.handled?.second
+        // One "sent" well in the future went out while the phone's clock was wrong, so it doesn't count.
+        val sentAt = store.handled?.second?.takeIf { it <= clock.instant().plus(ClockSlack) }
         // An alert stays on screen until the baby has slept, or bedtime no longer lies ahead.
         if (bedtime == null || woke == null || sentAt == null || woke > sentAt) phone.clear()
         val plan = AlertPlanner.planBedtime(bedtime, woke, settings, clock.instant(), sentAt)
@@ -86,5 +88,8 @@ class BedtimeAlerts(
 
     private companion object {
         const val ALERT_ID = 6
+
+        /** Phones correct their clocks by seconds all the time. That must not send an alert twice. */
+        val ClockSlack: Duration = Duration.ofMinutes(5)
     }
 }

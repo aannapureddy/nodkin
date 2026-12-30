@@ -6,6 +6,8 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.pm.PackageManager
+import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.alert.QuietHours
@@ -261,5 +263,76 @@ class BedtimeAlertsTest {
         alerts.fire()
         assertTrue(shown().isEmpty())
         assertEquals(listOf(at("10T21:30")), bedtimeDue())
+    }
+
+    @Test
+    fun `one sent while the clock was wrong doesn't stop tonight's`() {
+        val afternoon = sleep("10T15:00", "10T16:00")
+        now = at("10T21:35")
+        refresh(afternoon)
+        assertEquals(1, shown().size)
+        // The clock is put right.
+        now = at("10T17:00")
+        refresh(afternoon)
+        assertTrue("the false one goes", shown().isEmpty())
+        now = at("10T20:41")
+        refresh(afternoon, evening)
+        assertEquals(listOf(at("10T21:30")), bedtimeDue())
+    }
+
+    @Test
+    fun `a clock corrected by seconds doesn't send it twice`() {
+        refresh(evening)
+        now = at("10T21:30")
+        alerts.fire()
+        now = at("10T21:30").minusSeconds(4)
+        refresh(evening)
+        assertEquals("still on screen", 1, shown().size)
+        assertTrue(bedtimeDue().isEmpty())
+    }
+
+    @Test
+    fun `it stays on screen through other changes, and goes when there is no estimate`() {
+        refresh(evening)
+        now = at("10T21:30")
+        alerts.fire()
+        now = at("10T21:40")
+        refresh(evening, settings = lead(45))
+        assertEquals(1, shown().size)
+        alerts.update(predictor.outlook(listOf(evening)), null, AlertSettings(), words, false)
+        assertTrue(shown().isEmpty())
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `its alarm is exact`() {
+        refresh(evening)
+        assertEquals(0L, alarms.scheduledAlarms.single().windowLengthMs)
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        refresh(evening)
+        assertTrue("a rough one is all Android allows", alarms.scheduledAlarms.single().windowLengthMs != 0L)
+    }
+
+    @Test
+    fun `before the first unlock it comes without its button, and can be seen on the lock screen`() {
+        refresh(evening)
+        shadowOf(app.getSystemService(UserManager::class.java)).setUserUnlocked(false)
+        now = at("10T21:30")
+        alerts.fire()
+        val alert = shown().single()
+        assertTrue(alert.actions.isNullOrEmpty())
+        assertEquals(Notification.VISIBILITY_PUBLIC, alert.visibility)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, app.getSystemService(NotificationManager::class.java).getNotificationChannel(alert.channelId).importance)
+        val receivers = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_RECEIVERS or PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE).receivers.orEmpty()
+        assertTrue("Android may wake it while locked", receivers.single { it.name.endsWith(".BedtimeAlertReceiver") }.directBootAware)
+    }
+
+    @Test
+    fun `without permission to notify, nothing is shown`() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        refresh(evening)
+        now = at("10T21:30")
+        alerts.fire()
+        assertTrue(shown().isEmpty())
     }
 }

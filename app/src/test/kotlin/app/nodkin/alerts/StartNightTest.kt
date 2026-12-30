@@ -160,4 +160,17 @@ class StartNightTest {
         runBlocking { app.settings.setAlerts(alerts().copy(bedtimeOn = false)); app.refresh() }
         assertNull(app.bedtimeAlerts.store.due)
     }
+
+    @Test
+    fun `an import never sets off a missed one`() {
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        // 7 PM, with bedtime at 7:15 and the alert due at 6:45.
+        runBlocking { app.db.baby().put(Baby("Testbaby", now.atZone(zone).toLocalDate().minusWeeks(12), usualBedtime = LocalTime.of(19, 45)).toEntity(now)) }
+        fun shown() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.map { it.extras.getString("android.title") }
+        runBlocking { app.db.sleeps().put(Sleep("nap", now.minusSeconds(9000), zone, now.minusSeconds(6600), zone).toEntity()) }
+        runBlocking { app.imports.undo("none") }
+        assertEquals(emptyList<String>(), shown())
+        assertEquals("nap", app.bedtimeAlerts.store.handled?.first)
+    }
 }

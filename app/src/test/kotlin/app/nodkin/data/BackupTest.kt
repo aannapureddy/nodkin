@@ -123,6 +123,15 @@ class BackupTest {
     }
 
     @Test
+    fun `an older backup turns the bedtime alert on, 30 minutes before`() = runTest {
+        settings.setAlerts(alerts)
+        fun old(more: String = "") = """{"app":"nodkin","format":5,"exportedAt":"2030-01-01T00:00:00Z","sleeps":[],"alerts":{"on":false,"leadMinutes":20$more}}"""
+        backups.restore(good(old()))
+        assertEquals(AlertSettings(on = false, lead = Duration.ofMinutes(20), quiet = null, bedtimeOn = true, bedtimeLead = Duration.ofMinutes(30)), settings.alerts.first())
+        assertTrue("no such time", backups.check(old(""","bedtimeLeadMinutes":-5""")) !is BackupCheck.Good)
+    }
+
+    @Test
     fun `restoring into an empty app leaves nothing to undo`() = runTest {
         fill()
         val text = backups.export()
