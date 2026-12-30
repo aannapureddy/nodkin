@@ -31,11 +31,12 @@ class ImportRepository(
     /** The latest import that can still be undone. */
     val latest: Flow<ImportEntity?> = db.imports().watchLatest()
 
-    suspend fun preview(file: HuckleberryFile, zone: ZoneId, choices: ImportChoices): FilePreview = db.withTransaction {
+    /** During setup the [baby] isn't saved yet, so their bedtime comes from the form. */
+    suspend fun preview(file: HuckleberryFile, zone: ZoneId, choices: ImportChoices, baby: Baby? = null): FilePreview = db.withTransaction {
         val now = clock.instant()
         val feeds = db.feeds().all().map { it.toModel() }
         FilePreview(
-            sleeps = ImportPlanner.preview(file, zone, db.sleeps().all().map { it.toModel() }, now, choices, db.baby().get()?.toModel()?.usualBedtime),
+            sleeps = ImportPlanner.preview(file, zone, db.sleeps().all().map { it.toModel() }, now, choices, (baby ?: db.baby().get()?.toModel())?.usualBedtime),
             feeds = FeedImport.preview(file, zone, feeds, now),
             loggedFeeds = feeds.versions(),
         )
@@ -43,9 +44,9 @@ class ImportRepository(
 
     /**
      * Saves everything chosen in [preview], or nothing. Returns false if the records changed since the
-     * preview was made, so it no longer fits.
+     * preview was made, so it no longer fits. During setup the [baby] is saved with it.
      */
-    suspend fun save(preview: FilePreview, withSleeps: Boolean, withFeeds: Boolean): Boolean {
+    suspend fun save(preview: FilePreview, withSleeps: Boolean, withFeeds: Boolean, baby: Baby? = null): Boolean {
         val sleeps = if (withSleeps) preview.sleeps.sleeps else emptyList()
         val replaces = if (withSleeps) preview.sleeps.replaces else emptyList()
         val feeds = if (withFeeds) preview.feeds.feeds else emptyList()
@@ -64,6 +65,7 @@ class ImportRepository(
             db.sleeps().putAll(sleeps.map { it.copy(id = newId(), importId = import.id).toEntity() })
             db.feeds().putAll(feeds.map { it.copy(id = newId(), importId = import.id).toEntity() })
             db.imports().putAll(listOf(import))
+            baby?.let { db.baby().put(it.toEntity(clock.instant())) }
             true
         }
         if (saved) onChanged()

@@ -3,10 +3,8 @@ package app.nodkin.ui.setup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -35,7 +33,6 @@ import app.nodkin.R
 import app.nodkin.data.Baby
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.MainButton
-import app.nodkin.ui.OutlineButton
 import app.nodkin.ui.PickDate
 import app.nodkin.ui.PickTime
 import app.nodkin.ui.QuietButton
@@ -46,12 +43,12 @@ import app.nodkin.ui.theme.NodkinText
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** The baby's details: first-run setup when [existing] is null, otherwise an edit. */
+/** The baby's details. During first-run [setup], [existing] is what was entered before coming back to them. */
 @Composable
 fun BabyForm(
     existing: Baby?,
     onSave: (Baby) -> Unit,
-    onSaveAndImport: ((Baby) -> Unit)? = null,
+    setup: Boolean = false,
     onCancel: (() -> Unit)? = null,
     onRestore: (() -> Unit)? = null,
 ) {
@@ -69,8 +66,8 @@ fun BabyForm(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 32.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            ScreenTitle(stringResource(if (existing == null) R.string.welcome else R.string.baby))
-            if (existing == null) Text(stringResource(R.string.welcome_text), color = NodkinColors.Quiet)
+            ScreenTitle(stringResource(if (setup) R.string.welcome else R.string.baby))
+            if (setup) Text(stringResource(R.string.welcome_text), color = NodkinColors.Quiet)
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -108,18 +105,11 @@ fun BabyForm(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val complete = name.isNotBlank() && chosenBirth != null && (!early || due != null)
-            fun send(to: (Baby) -> Unit) {
-                if (chosenBirth != null) to(Baby(name.trim(), chosenBirth, if (early) due else null, early, wake, bedtime))
-            }
             MainButton(
-                stringResource(if (existing == null) R.string.get_started else R.string.save),
+                stringResource(if (setup) R.string.next else R.string.save),
                 enabled = complete,
-                onClick = { send(onSave) },
+                onClick = { if (chosenBirth != null) onSave(Baby(name.trim(), chosenBirth, if (early) due else null, early, wake, bedtime)) },
             )
-            onSaveAndImport?.let {
-                Spacer(Modifier.height(8.dp))
-                OutlineButton(stringResource(R.string.start_with_import), { send(it) }, Modifier.fillMaxWidth(), enabled = complete)
-            }
             onCancel?.let { QuietButton(stringResource(R.string.cancel), it) }
             onRestore?.let { QuietButton(stringResource(R.string.restore_at_setup), it) }
         }

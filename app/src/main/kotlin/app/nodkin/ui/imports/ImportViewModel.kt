@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import app.nodkin.R
 import app.nodkin.core.huckleberry.HuckleberryFile
 import app.nodkin.core.huckleberry.ImportChoices
+import app.nodkin.data.Baby
 import app.nodkin.data.FilePreview
 import app.nodkin.nodkin
 import java.io.IOException
@@ -28,6 +29,7 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     private var file: HuckleberryFile? = null
     private var zone: ZoneId = ZoneId.systemDefault()
     private var choices = ImportChoices()
+    private var baby: Baby? = null
 
     val latest = imports.latest.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     var fileName by mutableStateOf("")
@@ -38,7 +40,8 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     var withFeeds by mutableStateOf(true)
 
     /** Reads the file and makes a preview. Nothing is saved yet. */
-    fun open(uri: Uri, onReady: () -> Unit, onProblem: (Int) -> Unit) {
+    /** [baby] is given during setup, when the details are not saved yet. */
+    fun open(uri: Uri, baby: Baby? = null, onReady: () -> Unit, onProblem: (Int) -> Unit) {
         viewModelScope.launch {
             val problem = try {
                 val text = withContext(Dispatchers.IO) { read(uri) }
@@ -47,6 +50,7 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
                     R.string.not_huckleberry
                 } else {
                     file = read
+                    this@ImportViewModel.baby = baby
                     zone = ZoneId.systemDefault()
                     choices = ImportChoices()
                     withSleeps = true
@@ -77,7 +81,7 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     fun save(onDone: (sleeps: Int, feeds: Int) -> Unit, onProblem: (Int) -> Unit) {
         val shown = preview ?: return
         viewModelScope.launch {
-            if (imports.save(shown, withSleeps, withFeeds)) {
+            if (imports.save(shown, withSleeps, withFeeds, baby)) {
                 onDone(if (withSleeps) shown.sleeps.sleeps.size else 0, if (withFeeds) shown.feeds.feeds.size else 0)
                 close()
             } else {
@@ -97,6 +101,7 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     fun close() {
         file = null
         preview = null
+        baby = null
     }
 
     private fun change(update: (ImportChoices) -> ImportChoices) {
@@ -105,7 +110,7 @@ class ImportViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun refresh() {
-        file?.let { preview = imports.preview(it, zone, choices) }
+        file?.let { preview = imports.preview(it, zone, choices, baby) }
     }
 
     /** The file as text, or null if it is far too big to be an export. */
