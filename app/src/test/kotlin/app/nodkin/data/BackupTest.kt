@@ -211,6 +211,10 @@ class BackupTest {
         assertTrue("a bedtime label", "\"format\": 3," in backups.export())
         db.sleeps().delete("d")
         assertTrue("\"format\": 1," in backups.export())
+        val labelled = rows.single { it.clockType != null }
+        db.imports().putAll(listOf(import.copy(id = "second", replaced = ReplacedSleeps.write(listOf(labelled)))))
+        assertTrue("a sleep an import replaced", "\"format\": 3," in backups.export())
+        db.imports().delete("second")
         db.feeds().put(feeds.first().toEntity())
         assertTrue("\"format\": 2," in backups.export())
     }

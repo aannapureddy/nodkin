@@ -72,6 +72,13 @@ class SleepAmountsTest {
         compose.onNodeWithContentDescription("Yesterday, 3 naps, 3 hours 15 minutes, Night 9 hours 40 minutes").performScrollTo().assertIsDisplayed()
     }
 
+    /** Drawn above each bar, and left out of what a screen reader says, so checked here. */
+    @Test
+    fun `the hours above the bars belong to the chosen view`() {
+        val day = report.days.first()
+        assertEquals(listOf(3.25, 9.67, 12.92), listOf(SleepView.NAPS, SleepView.NIGHTS, SleepView.ALL).map { Math.round(it.hours(day) * 100) / 100.0 })
+    }
+
     @Test
     fun `naps shows only naps`() {
         choose("Naps")
