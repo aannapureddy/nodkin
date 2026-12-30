@@ -91,6 +91,8 @@ fun DayView(
     onOpenFeed: (Feed) -> Unit,
     onAdd: (Gap) -> Unit,
     filter: CalendarFilter = CalendarFilter(),
+    /** Off when space is short. The buttons above already say which color is which. */
+    headings: Boolean = true,
     beside: @Composable RowScope.() -> Unit = {},
 ) {
     val words = LocalTimeText.current
@@ -105,7 +107,7 @@ fun DayView(
         }
         // Room on the right for the feeds.
         val end = if (feeds == null) 0.dp else FeedLaneWidth + 10.dp
-        if (feeds != null) {
+        if (feeds != null && headings) {
             Row(Modifier.fillMaxWidth().padding(start = LabelWidth, bottom = 8.dp)) {
                 Text(stringResource(R.string.lane_sleep), Modifier.weight(1f), style = NodkinText.Small, color = NodkinColors.Sleep)
                 Text(stringResource(R.string.feeds), Modifier.width(FeedLaneWidth), style = NodkinText.Small, color = NodkinColors.Feed, textAlign = TextAlign.Center)
