@@ -93,4 +93,27 @@ class MigrationTest {
         assertEquals(listOf<Any?>("f", 840L, 540L, Side.RIGHT, "note"), listOf(feed.id, feed.leftSeconds, feed.rightSeconds, feed.lastSide, feed.notes))
         db.close()
     }
+
+    @Test
+    fun `version 4 keeps every label, and estimates go by it`() = runTest {
+        create(
+            4,
+            "INSERT INTO sleep VALUES ('a', 1000, 'America/Los_Angeles', 900123, 'Asia/Kolkata', 'NIGHT', 'CAR', 'HAPPY', 'note', 5, 6, 1, 'i')",
+            "INSERT INTO sleep VALUES ('b', 1000000, 'America/Los_Angeles', NULL, NULL, 'NAP', NULL, NULL, '', 7, 8, 0, NULL)",
+            "INSERT INTO `import` VALUES ('i', 50, 1, '[]', 3)",
+            "INSERT INTO feed VALUES ('f', 'BREAST', 1000, 'America/Los_Angeles', 900000, 840, 540, 'RIGHT', NULL, NULL, NULL, 'note', 'TIMED', 5, 6, NULL, NULL, NULL)",
+        )
+        val db = NodkinDatabase.open(app)
+        assertEquals(
+            listOf(
+                SleepEntity("a", 1000, "America/Los_Angeles", 900123, "Asia/Kolkata", SleepType.NIGHT, Place.CAR, Mood.HAPPY, "note", 5, 6, true, "i"),
+                SleepEntity("b", 1000000, "America/Los_Angeles", null, null, SleepType.NAP, null, null, "", 7, 8),
+            ),
+            db.sleeps().all(),
+        )
+        assertEquals(listOf(SleepType.NIGHT, SleepType.NAP), db.sleeps().all().map { it.toModel().typeForEstimates })
+        assertEquals(3, db.imports().all().single().feedCount)
+        assertEquals("f", db.feeds().all().single().id)
+        db.close()
+    }
 }

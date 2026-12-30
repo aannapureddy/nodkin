@@ -56,6 +56,33 @@ class SleepRepositoryTest {
     @After
     fun close() = db.close()
 
+    private suspend fun bedtime(time: String?) =
+        db.baby().put(Baby("Test", LocalDate.of(2030, 2, 1), null, false, null, time?.let(LocalTime::parse)).toEntity(clock.now))
+
+    @Test
+    fun `new sleeps follow the usual bedtime and saved ones keep their label`() = runTest {
+        bedtime("19:30")
+        suspend fun startAt(time: String): Sleep {
+            sleeps.currentlyRunning()?.let { sleeps.stop(it.id) }
+            clock.now = LocalDate.of(2030, 5, 1).atTime(LocalTime.parse(time)).atZone(la).toInstant()
+            return (sleeps.start() as SaveResult.Saved).sleep
+        }
+        val nap = startAt("18:50")
+        val night = startAt("19:05")
+        assertEquals(SleepType.NAP to SleepType.NIGHT, nap.type to night.type)
+
+        for (later in listOf("18:00", "22:00", null)) {
+            bedtime(later)
+            assertEquals(SleepType.NAP to SleepType.NIGHT, sleeps.byId(nap.id)?.type to sleeps.byId(night.id)?.type)
+        }
+        // Stopping and correcting the start keep it too.
+        sleeps.save(sleeps.byId(night.id)!!.copy(start = night.start.minus(Duration.ofMinutes(10))))
+        assertEquals(SleepType.NIGHT, sleeps.byId(night.id)?.type)
+        // No bedtime: night starts at 8 PM, as before.
+        assertEquals(SleepType.NAP, startAt("19:59").type)
+        assertEquals(SleepType.NIGHT, startAt("20:00").type)
+    }
+
     private fun minutesLater(minutes: Long) {
         clock.now = clock.now.plus(Duration.ofMinutes(minutes))
     }

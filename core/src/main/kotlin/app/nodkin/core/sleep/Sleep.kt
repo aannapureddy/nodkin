@@ -19,6 +19,19 @@ enum class SleepType {
             val time = start.atZone(zone).toLocalTime()
             return if (time >= NIGHT_STARTS || time < NIGHT_ENDS) NIGHT else NAP
         }
+
+        /** The same, for a baby with a [usualBedtime]: night begins up to 30 minutes before it. */
+        fun guess(start: Instant, zone: ZoneId, usualBedtime: LocalTime?): SleepType {
+            if (usualBedtime == null) return guess(start, zone)
+            val time = start.atZone(zone).toLocalTime()
+            // Counted from noon, so a bedtime after midnight comes after one before it.
+            fun sinceNoon(at: LocalTime) = Math.floorMod(at.toSecondOfDay() - LocalTime.NOON.toSecondOfDay(), DAY_SECONDS)
+            val evening = sinceNoon(time) >= sinceNoon(usualBedtime) - BEFORE_BEDTIME_SECONDS && sinceNoon(time) < sinceNoon(NIGHT_ENDS)
+            return if (evening || time < NIGHT_ENDS) NIGHT else NAP
+        }
+
+        private const val DAY_SECONDS = 24 * 60 * 60
+        private const val BEFORE_BEDTIME_SECONDS = 30 * 60
     }
 }
 
@@ -55,7 +68,22 @@ data class Sleep(
     val upForDay: Boolean = false,
     /** The import this came from, so that import can be undone. */
     val importId: String? = null,
+    /** What the clock alone calls this sleep, kept only when the usual bedtime made [type] differ. */
+    val clockType: SleepType? = null,
 ) {
+    /** Estimates and alerts use this, so labelling by bedtime can't move them. */
+    val typeForEstimates: SleepType get() = clockType ?: type
+
+    /** Nap or night by the clock and the [usualBedtime], for a sleep the parent hasn't labelled. */
+    fun labelled(usualBedtime: LocalTime?): Sleep {
+        val clock = SleepType.guess(start, startZone)
+        val label = SleepType.guess(start, startZone, usualBedtime)
+        return copy(type = label, clockType = clock.takeIf { it != label })
+    }
+
+    /** The parent's own choice, which counts everywhere. */
+    fun chosen(type: SleepType): Sleep = copy(type = type, clockType = null)
+
     val isRunning: Boolean get() = end == null
 
     /** Time asleep so far, or in total. Never negative, even if the phone's clock was moved back. */
@@ -65,7 +93,7 @@ data class Sleep(
     fun clockLength(now: Instant): Duration = clockLength(start, end ?: now)
 
     /** True when a running sleep is long enough to ask whether it is still going. */
-    fun isUnusuallyLong(now: Instant): Boolean = isRunning && length(now) >= askAfter(type)
+    fun isUnusuallyLong(now: Instant): Boolean = isRunning && length(now) >= askAfter(typeForEstimates)
 
     companion object {
         fun askAfter(type: SleepType): Duration = when (type) {

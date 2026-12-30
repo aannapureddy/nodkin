@@ -97,7 +97,7 @@ Let the parent bring in past sleeps from a Huckleberry CSV export. Offer it duri
 - **Columns:** Type, Start, End, Duration, Start Condition, Start Location, End Condition, Notes, Logged By. Match by header name, not position. Handle quoted fields, commas and line breaks in notes, blank cells and a byte-order mark.
 - **Rows:** import only Type = Sleep. Count and skip Diaper, Pump and unknown types. Feeds were skipped too until version 0.7.0, which imports them.
 - **Times:** the format is `YYYY-MM-DD HH:MM` with no time zone. Default to the phone’s zone and let the parent change it before importing. Calculate length from Start and End; Duration can differ by a minute. Use Duration only to resolve times repeated when clocks change.
-- **Nap or night:** the file does not say. Label sleeps starting between 20:00 and 05:59 as night and the rest as nap. Both stay editable.
+- **Nap or night:** the file does not say. Label sleeps starting between 20:00 and 05:59 as night and the rest as nap. If a usual bedtime is set, night starts 30 minutes before it instead of at 20:00 (since 0.10.0). Both stay editable.
 - **Problem rows:** list any sleep with a missing or invalid time, or an end before its start. If one sleep falls entirely inside another, keep the longer one and list the other. For partial overlaps, ask.
 - **Preview:** before saving, show the date range, sleeps to import, rows skipped by type, duplicates and problems.
 - **Saving:** save everything or nothing. Skip sleeps whose start and end already exist, so importing twice is safe. Offer “Undo this import.”

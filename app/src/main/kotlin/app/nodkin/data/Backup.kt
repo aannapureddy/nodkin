@@ -82,6 +82,7 @@ data class BackupSleep(
     val updated: String,
     val upForDay: Boolean = false,
     val importId: String? = null,
+    val clockType: String? = null,
 )
 
 @Serializable
@@ -335,6 +336,7 @@ internal fun SleepEntity.toBackup() = BackupSleep(
     updated = text(updatedMs),
     upForDay = upForDay,
     importId = importId,
+    clockType = clockType?.name,
 )
 
 /** Throws if any value makes no sense, which [BackupRepository.check] reports as damage. */
@@ -352,6 +354,7 @@ internal fun BackupSleep.toEntity() = SleepEntity(
     updatedMs = ms(updated),
     upForDay = upForDay,
     importId = importId,
+    clockType = clockType?.let(SleepType::valueOf),
 )
 
 /** Writes and reads the sleeps an import replaced. */

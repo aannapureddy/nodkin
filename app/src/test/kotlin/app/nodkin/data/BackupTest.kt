@@ -56,6 +56,7 @@ class BackupTest {
     private val rows = listOf(
         SleepEntity("a", 1_000, "America/Los_Angeles", 900_123, "America/New_York", SleepType.NIGHT, Place.CAR, Mood.HAPPY, "One,\n\"two\" 😴", 5, 6),
         SleepEntity("b", 900_123, "Asia/Kolkata", 1_800_000, "Asia/Kolkata", SleepType.NAP, null, null, "", 7, 8, upForDay = true, importId = "i"),
+        SleepEntity("d", 1_800_000, "America/Los_Angeles", 1_900_000, "America/Los_Angeles", SleepType.NIGHT, null, null, "", 9, 10, clockType = SleepType.NAP),
         SleepEntity("c", 2_000_000, "America/Los_Angeles", null, null, SleepType.NAP, null, null, "", 9, 10),
     )
 

@@ -46,7 +46,14 @@ import app.nodkin.ui.theme.NodkinText
 import java.time.LocalDate
 
 @Composable
-fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onOpenFeed: (Feed) -> Unit, onAdd: (Gap) -> Unit) {
+fun CalendarScreen(
+    state: MainState,
+    filter: CalendarFilter,
+    onFilter: (CalendarFilter) -> Unit,
+    onOpenSleep: (Sleep) -> Unit,
+    onOpenFeed: (Feed) -> Unit,
+    onAdd: (Gap) -> Unit,
+) {
     val model = viewModel<CalendarViewModel>()
     val now by rememberNow()
     val words = LocalTimeText.current
@@ -80,23 +87,29 @@ fun CalendarScreen(state: MainState, onOpenSleep: (Sleep) -> Unit, onOpenFeed: (
             Arrow("›", stringResource(if (week) R.string.later_week else R.string.later_day), date < today) { go(date.plusDays(step)) }
         }
         Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp).selectableGroup(),
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Segment(stringResource(R.string.day), !week, Modifier.weight(1f)) { week = false }
             Segment(stringResource(R.string.week), week, Modifier.weight(1f)) { week = true }
         }
+        val withFeeds = !week && state.feeds.shown
+        FilterRow(filter, withFeeds, onFilter)
         val loaded = sleeps ?: return@Column
+        if (filter.nothing(withFeeds)) return@Column
         val pages = CalendarPages(loaded, zone, usualWake, now)
         if (week) {
-            WeekView(pages.week(date), loaded, today, now) {
+            WeekView(pages.week(date), loaded, filter, today, now) {
                 week = false
                 go(it)
             }
         } else {
             val page = pages.page(date)
             val feeds by remember(page) { model.feeds(page) }.collectAsState(emptyList())
-            DayView(page, page.date == today, loaded, feeds.takeIf { state.feeds.shown }, state.prediction, now, onOpenSleep, onOpenFeed, onAdd)
+            DayView(
+                page, page.date == today, loaded, feeds.takeIf { withFeeds && filter.feeds }, state.prediction, now,
+                onOpenSleep, onOpenFeed, onAdd, filter,
+            )
         }
     }
 }

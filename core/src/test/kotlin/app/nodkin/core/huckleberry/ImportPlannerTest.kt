@@ -7,6 +7,7 @@ import app.nodkin.core.sleep.SleepType
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -42,6 +43,14 @@ class ImportPlannerTest {
         )
         assertEquals(1, preview.overlaps.size)
         assertEquals(0, preview.duplicates)
+    }
+
+    @Test
+    fun `imported sleeps are labelled by the usual bedtime`() {
+        val file = file("Sleep,2030-05-01 19:05,2030-05-01 23:05,04:00,,,,", "Sleep,2030-05-01 18:00,2030-05-01 18:50,00:50,,,,")
+        val sleeps = ImportPlanner.preview(file, zone, emptyList(), now, usualBedtime = LocalTime.of(19, 30)).sleeps
+        assertEquals(listOf(SleepType.NAP, SleepType.NIGHT), sleeps.sortedBy { it.start }.map { it.type })
+        assertEquals(listOf(SleepType.NAP, SleepType.NAP), preview(file).sleeps.map { it.type })
     }
 
     @Test

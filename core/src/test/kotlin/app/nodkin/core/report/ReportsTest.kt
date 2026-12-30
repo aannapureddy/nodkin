@@ -56,6 +56,11 @@ class ReportsTest {
         assertEquals((14..20).map { LocalDate.of(2030, 6, it) }, days.map { it.date })
         assertEquals(listOf(0L, 0, 0, 120, 570, 510, 60), days.map { it.asleep.toMinutes() })
         assertEquals(listOf(0, 0, 0, 0, 2, 1, 1), days.map { it.naps })
+        // Naps and nights split the same totals.
+        assertEquals(listOf(0L, 0, 0, 0, 90, 120, 60), days.map { it.napTime.toMinutes() })
+        assertEquals(listOf(0L, 0, 0, 120, 480, 390, 0), days.map { it.nightTime.toMinutes() })
+        // The 18th and 19th are the only full days.
+        assertEquals(105L to 435L, report(sleeps).napTimePerDay?.toMinutes() to report(sleeps).nightTimePerDay?.toMinutes())
     }
 
     @Test

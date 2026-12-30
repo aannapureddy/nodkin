@@ -30,6 +30,8 @@ data class SleepEntity(
     val updatedMs: Long,
     @ColumnInfo(defaultValue = "0") val upForDay: Boolean = false,
     @ColumnInfo(index = true) val importId: String? = null,
+    /** What estimates count this as, when that differs from [type]. */
+    val clockType: SleepType? = null,
 )
 
 /** One finished import, kept so it can be undone. */
@@ -102,6 +104,7 @@ fun SleepEntity.toModel() = Sleep(
     updatedAt = Instant.ofEpochMilli(updatedMs),
     upForDay = upForDay,
     importId = importId,
+    clockType = clockType,
 )
 
 fun Sleep.toEntity() = SleepEntity(
@@ -118,6 +121,7 @@ fun Sleep.toEntity() = SleepEntity(
     updatedMs = updatedAt.toEpochMilli(),
     upForDay = upForDay,
     importId = importId,
+    clockType = clockType,
 )
 
 fun Baby.facts() = BabyFacts(birthDate, dueDate, bornBefore37Weeks, usualBedtime)

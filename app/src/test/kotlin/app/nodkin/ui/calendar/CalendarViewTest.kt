@@ -156,12 +156,12 @@ class CalendarViewTest {
         compose.setContent {
             NodkinTheme {
                 CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
-                    WeekView(pages.week(pages.today), sleeps, pages.today, now) { opened = it }
+                    WeekView(pages.week(pages.today), sleeps, CalendarFilter(), pages.today, now) { opened = it }
                 }
             }
         }
         listOf("6 AM", "12 PM", "6 PM", "12 AM").forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertExists() }
-        compose.onNodeWithContentDescription("Monday, December 7, 1 nap, 1 hour 15 minutes").performClick()
+        compose.onNodeWithContentDescription("Monday, December 7, 1 nap, 1 hour 15 minutes, Night, 10 hours 10 minutes asleep").performClick()
         assertEquals(monday, opened)
     }
 }

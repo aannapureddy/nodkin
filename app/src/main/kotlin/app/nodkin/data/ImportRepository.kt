@@ -35,7 +35,7 @@ class ImportRepository(
         val now = clock.instant()
         val feeds = db.feeds().all().map { it.toModel() }
         FilePreview(
-            sleeps = ImportPlanner.preview(file, zone, db.sleeps().all().map { it.toModel() }, now, choices),
+            sleeps = ImportPlanner.preview(file, zone, db.sleeps().all().map { it.toModel() }, now, choices, db.baby().get()?.toModel()?.usualBedtime),
             feeds = FeedImport.preview(file, zone, feeds, now),
             loggedFeeds = feeds.versions(),
         )

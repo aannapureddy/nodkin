@@ -458,6 +458,8 @@ private fun Screens(
                 entry<Calendar> {
                     CalendarScreen(
                         state = state,
+                        filter = model.calendarFilter,
+                        onFilter = { model.calendarFilter = it },
                         onOpenSleep = { if (it.isRunning) openTimer() else stack.add(EditSleep(it.id)) },
                         onOpenFeed = ::openFeed,
                         onAdd = { stack.add(EditSleep(null, it.from.toEpochMilli(), it.to.toEpochMilli())) },

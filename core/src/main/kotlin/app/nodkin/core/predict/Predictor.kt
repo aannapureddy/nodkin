@@ -112,7 +112,7 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
 
     private fun calculate(last: Sleep, woke: Instant, history: List<AwakePeriod>, typical: WakeWindow): Outlook.Nap {
         val oldest = woke.minus(config.history)
-        val position = if (last.type == SleepType.NIGHT) Position.BEFORE_FIRST_NAP else Position.BETWEEN_NAPS
+        val position = if (last.typeForEstimates == SleepType.NIGHT) Position.BEFORE_FIRST_NAP else Position.BETWEEN_NAPS
         val lengths = history
             .filter { it.woke >= oldest && it.woke < woke && counts(it, typical.longest.toLong()) }
             .filter { baby.usualBedtime == null || positionOf(it) == position }
@@ -140,8 +140,8 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
     }
 
     private fun positionOf(period: AwakePeriod) = when {
-        period.next.type == SleepType.NIGHT -> Position.BEFORE_BEDTIME
-        period.after.type == SleepType.NIGHT -> Position.BEFORE_FIRST_NAP
+        period.next.typeForEstimates == SleepType.NIGHT -> Position.BEFORE_BEDTIME
+        period.after.typeForEstimates == SleepType.NIGHT -> Position.BEFORE_FIRST_NAP
         else -> Position.BETWEEN_NAPS
     }
 

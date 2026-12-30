@@ -7,6 +7,7 @@ import app.nodkin.core.predict.PredictionConfig
 import app.nodkin.core.predict.Predictor
 import app.nodkin.core.predict.WakeWindows
 import app.nodkin.core.sleep.Day
+import app.nodkin.core.sleep.DayPart
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
 import java.time.Duration
@@ -15,8 +16,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** One day's sleep. Sleeps across midnight count toward both days, each with its own part. */
-data class DayTotal(val date: LocalDate, val asleep: Duration, val naps: Int) {
-    val hours: Double get() = asleep.toMinutes() / 60.0
+data class DayTotal(
+    val date: LocalDate,
+    /** How many naps began this day. */
+    val naps: Int,
+    val napTime: Duration,
+    val nightTime: Duration,
+) {
+    val asleep: Duration get() = napTime + nightTime
 }
 
 /** How close the estimates were, in minutes. */
@@ -35,6 +42,8 @@ data class Report(
     val days: List<DayTotal>,
     /** Averages use full days with something logged. Null when there are none. */
     val sleepPerDay: Duration?,
+    val napTimePerDay: Duration?,
+    val nightTimePerDay: Duration?,
     val napsPerDay: Double?,
     val napLength: Duration?,
     val accuracy: Accuracy?,
@@ -70,6 +79,8 @@ class Reports(private val baby: BabyFacts, private val config: PredictionConfig 
         return Report(
             days = totals,
             sleepPerDay = full.average { it.asleep },
+            napTimePerDay = full.average { it.napTime },
+            nightTimePerDay = full.average { it.nightTime },
             napsPerDay = full.takeIf { it.isNotEmpty() }?.map { it.naps }?.average(),
             napLength = naps.average { it.clockLength(now) },
             accuracy = accuracy(sorted, shown, days.first().start),
@@ -77,10 +88,12 @@ class Reports(private val baby: BabyFacts, private val config: PredictionConfig 
     }
 
     private fun total(day: Day, sleeps: List<Sleep>, now: Instant): DayTotal {
-        val asleep = day.parts(sleeps, now).fold(Duration.ZERO) { sum, part -> sum + part.length }
+        val (napParts, nightParts) = day.parts(sleeps, now).partition { it.sleep.type == SleepType.NAP }
         val naps = sleeps.count { it.type == SleepType.NAP && it.start >= day.start && it.start < day.end }
-        return DayTotal(day.date, asleep, naps)
+        return DayTotal(day.date, naps, napParts.asleep(), nightParts.asleep())
     }
+
+    private fun List<DayPart>.asleep() = fold(Duration.ZERO) { sum, part -> sum + part.length }
 
     private fun accuracy(sleeps: List<Sleep>, shown: Map<String, ShownEstimate>, from: Instant): Accuracy? {
         val periods = automatic.periods(sleeps)

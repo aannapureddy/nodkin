@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,11 +28,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -43,6 +47,8 @@ import app.nodkin.core.feed.FeedReport
 import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.predict.PredictionConfig
 import app.nodkin.core.report.Accuracy
+import app.nodkin.core.report.DayTotal
+import app.nodkin.core.report.Report
 import app.nodkin.core.sleep.Day
 import app.nodkin.nodkin
 import app.nodkin.ui.LocalTimeText
@@ -128,18 +134,75 @@ private fun ColumnScope.SleepReport(model: ReportsViewModel, today: LocalDate, z
         return
     }
     AccuracySection(report.accuracy)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Heading(stringResource(R.string.total_sleep))
-        SleepChart(report.days, report.sleepPerDay, today)
+    SleepAmounts(report, today)
+}
+
+/** How long the baby slept, as naps, nights or both. */
+@Composable
+internal fun ColumnScope.SleepAmounts(report: Report, today: LocalDate) {
+    val words = LocalTimeText.current
+    var view by rememberSaveable { mutableStateOf(SleepView.ALL) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val (title, average) = when (view) {
+            SleepView.ALL -> R.string.total_sleep to report.sleepPerDay
+            SleepView.NAPS -> R.string.nap_time to report.napTimePerDay
+            SleepView.NIGHTS -> R.string.night_time to report.nightTimePerDay
+        }
+        Heading(stringResource(title))
+        Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
+            Segment(stringResource(R.string.view_all), view == SleepView.ALL, Modifier.weight(1f)) { view = SleepView.ALL }
+            Segment(stringResource(R.string.filter_naps), view == SleepView.NAPS, Modifier.weight(1f)) { view = SleepView.NAPS }
+            Segment(stringResource(R.string.filter_nights), view == SleepView.NIGHTS, Modifier.weight(1f)) { view = SleepView.NIGHTS }
+        }
+        if (view == SleepView.ALL) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Key(stringResource(R.string.filter_naps), NodkinColors.Sleep)
+                Key(stringResource(R.string.filter_nights), NodkinColors.Night)
+            }
+        }
+        SleepChart(report.days, view, average, today)
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Figures(
-            listOf(
-                stringResource(R.string.naps_a_day) to report.napsPerDay?.let { stringResource(R.string.one_decimal, it) },
-                stringResource(R.string.average_nap) to report.napLength?.let(words::length),
-            ),
-        )
+        if (view != SleepView.NIGHTS) {
+            Figures(
+                listOf(
+                    stringResource(R.string.naps_a_day) to report.napsPerDay?.let { stringResource(R.string.one_decimal, it) },
+                    stringResource(R.string.average_nap) to report.napLength?.let(words::length),
+                ),
+            )
+        }
         Text(stringResource(R.string.averages_note), style = NodkinText.Small, color = NodkinColors.Quiet)
+    }
+    DayByDay(report.days, view, today)
+}
+
+/** Every bar in words, newest first, so no amount has to be read off the chart. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DayByDay(days: List<DayTotal>, view: SleepView, today: LocalDate) {
+    val words = LocalTimeText.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Heading(stringResource(R.string.day_by_day))
+        if (view != SleepView.NAPS) Text(stringResource(R.string.report_midnight_note), style = NodkinText.Small, color = NodkinColors.Quiet)
+        days.asReversed().forEach { day ->
+            HorizontalDivider(color = NodkinColors.Line)
+            val spoken = words.day(day.date, today) + ", " + summary(day, view, spoken = true)
+            FlowRow(
+                Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
+                Arrangement.SpaceBetween,
+            ) {
+                Text(words.day(day.date, today), Modifier.padding(end = 16.dp), color = NodkinColors.Quiet)
+                Text(summary(day, view, spoken = false))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Key(text: String, color: Color) {
+    Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(color))
+        Text(text, style = NodkinText.Small, color = NodkinColors.Quiet)
     }
 }
 
