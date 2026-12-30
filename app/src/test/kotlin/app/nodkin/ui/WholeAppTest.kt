@@ -130,6 +130,7 @@ class WholeAppTest {
 
     /** How much of the day can be seen, on a phone lying on its side. */
     private fun roomForDay(): Dp {
+        compose.waitUntil(10_000) { compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
         return compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
             .maxOf { with(it.layoutInfo.density) { it.size.height.toDp() } }

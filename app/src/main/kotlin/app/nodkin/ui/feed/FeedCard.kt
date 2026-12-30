@@ -138,7 +138,10 @@ private fun Running(feed: Feed, feeds: FeedsState, now: Instant, actions: FeedAc
         48.sp,
         Modifier.clickable(role = Role.Button) { actions.onOpen(feed) }.heightIn(min = 56.dp),
     )
-    val before = LastSides.of(feeds.recent, 3, now).drop(1)
+    // The side being timed is shown above. It isn't always the newest: a feed with only a side can start after it.
+    val rows = LastSides.of(feeds.recent, 3, now)
+    val timed = rows.indexOfFirst { it.feed.id == feed.id }
+    val before = rows.filterIndexed { index, _ -> index != timed }
     if (before.isNotEmpty()) HorizontalDivider(Modifier.padding(top = 8.dp), color = NodkinColors.Line)
     before.forEachIndexed { index, row -> SideLine(row, before.getOrNull(index - 1), false, now, actions) }
     Spacer(Modifier.height(12.dp))

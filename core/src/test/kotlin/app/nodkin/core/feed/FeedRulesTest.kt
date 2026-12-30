@@ -83,6 +83,30 @@ class FeedRulesTest {
     }
 
     @Test
+    fun `zeros nobody measured stay not recorded when a side is added, and measured ones stay measured`() {
+        val imported = Feed("i", FeedKind.BREAST, at("03:00"), zone, source = FeedSource.IMPORTED)
+        assertEquals(true to true, imported.timeRecorded to imported.hasNoMinutes)
+        val right = FeedRules.retimed(imported, imported.start, Duration.ZERO, Duration.ZERO, Side.RIGHT)
+        assertEquals(listOf(SideRow.Known(right, Side.RIGHT, null)), LastSides.sides(right, now))
+        val tapped = FeedTimer.finish(FeedTimer.start("t", Side.LEFT, at("14:00"), zone), at("14:00"))
+        val switched = FeedRules.retimed(tapped, tapped.start, Duration.ZERO, Duration.ZERO, Side.RIGHT)
+        assertEquals(listOf(known(switched, Side.RIGHT, 0)), LastSides.sides(switched, now))
+    }
+
+    @Test
+    fun `finishing the timer always records its time`() {
+        val odd = FeedTimer.start("t", Side.LEFT, at("14:00"), zone).copy(timeRecorded = false)
+        assertEquals(min(5) to true, FeedTimer.finish(odd, at("14:05")).let { it.left to it.timeRecorded })
+    }
+
+    @Test
+    fun `an import with a side but an end time is not a moment`() {
+        val import = breast("13:25", 0, 0, Side.RIGHT).copy(end = at("13:40"))
+        assertEquals(false, import.isMoment)
+        assertEquals(true, import.copy(end = import.start).isMoment)
+    }
+
+    @Test
     fun `a feed with only a side is a moment, so nothing overlaps it`() {
         val right = breast("13:25", 0, 0, Side.RIGHT)
         val long = breast("13:20", 10, 0)
