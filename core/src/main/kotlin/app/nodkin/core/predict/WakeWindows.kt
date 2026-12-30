@@ -41,8 +41,13 @@ data class PredictionConfig(
     /** An assumption, not a measured value: after a short nap the next one comes sooner. */
     val shortNapFactor: Double = 0.9,
     val shortNap: Duration = Duration.ofMinutes(30),
-    /** The nap is shown as a range this far either side of the estimate. */
+    /** The nap is shown as a range this far either side of the estimate, or further if [NapRecord] says so. */
     val margin: Duration = Duration.ofMinutes(15),
+    val widestMargin: Duration = Duration.ofMinutes(45),
+    /** With fewer scored naps than this, the range stays at [margin]. */
+    val fewestScores: Int = 20,
+    /** The range is wide enough for this share of recent naps. */
+    val insidePercent: Int = 80,
     /** An estimate this close to bedtime, or after it, becomes bedtime. */
     val bedtimeMargin: Duration = Duration.ofMinutes(90),
     val usualNap: Duration = Duration.ofMinutes(60),

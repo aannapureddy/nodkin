@@ -1,11 +1,10 @@
 package app.nodkin.core.report
 
-import app.nodkin.core.predict.AwakePeriod
 import app.nodkin.core.predict.BabyFacts
-import app.nodkin.core.predict.Outlook
+import app.nodkin.core.predict.NapRecord
 import app.nodkin.core.predict.PredictionConfig
 import app.nodkin.core.predict.Predictor
-import app.nodkin.core.predict.WakeWindows
+import app.nodkin.core.predict.ShownEstimate
 import app.nodkin.core.sleep.Day
 import app.nodkin.core.sleep.DayPart
 import app.nodkin.core.sleep.Sleep
@@ -33,7 +32,7 @@ data class Accuracy(
     val medianError: Double,
     /** The same sleeps judged from age alone. Null when the age has no typical window. */
     val ageOnlyMedianError: Double?,
-    /** Sleeps that began inside the range shown on Home. */
+    /** Sleeps that began inside the range Home showed at the time, or would have shown. */
     val insideRange: Int,
 )
 
@@ -49,13 +48,7 @@ data class Report(
     val accuracy: Accuracy?,
 )
 
-/** An estimate as it was shown at the time. */
-data class ShownEstimate(val napAt: Instant, val ageOnlyAt: Instant?)
-
 class Reports(private val baby: BabyFacts, private val config: PredictionConfig = PredictionConfig()) {
-    /** Leaves out the parent's own window, which says nothing about sleeps from before it was set. */
-    private val automatic = Predictor(baby, config.copy(manualWindow = null))
-
     /**
      * The [length] days up to [today]. Where an estimate was [shown] at the time, by the id of the
      * sleep before it, that is what gets judged. Imported history never had one, so it is worked
@@ -96,35 +89,11 @@ class Reports(private val baby: BabyFacts, private val config: PredictionConfig 
     private fun List<DayPart>.asleep() = fold(Duration.ZERO) { sum, part -> sum + part.length }
 
     private fun accuracy(sleeps: List<Sleep>, shown: Map<String, ShownEstimate>, from: Instant): Accuracy? {
-        val periods = automatic.periods(sleeps)
-        val errors = mutableListOf<Long>()
-        val ageOnlyErrors = mutableListOf<Long>()
-        periods.forEachIndexed { index, period ->
-            if (period.woke < from || !believable(period)) return@forEachIndexed
-            val estimate = shown[period.after.id] ?: estimate(period, periods.take(index)) ?: return@forEachIndexed
-            errors += error(estimate.napAt, period)
-            estimate.ageOnlyAt?.let { ageOnlyErrors += error(it, period) }
-        }
-        val median = Predictor.median(errors) ?: return null
-        val inside = errors.count { it <= config.margin.toMinutes() }
-        return Accuracy(errors.size, median, Predictor.median(ageOnlyErrors), inside)
+        val record = NapRecord(baby, config, sleeps, shown, NapRecord.since(from, config))
+        val scores = record.scores.filter { it.period.woke >= from }
+        val median = Predictor.median(scores.map { it.miss }) ?: return null
+        return Accuracy(scores.size, median, Predictor.median(scores.mapNotNull { it.ageOnlyMiss }), scores.count(record::inRange))
     }
-
-    private fun estimate(period: AwakePeriod, before: List<AwakePeriod>): ShownEstimate? {
-        val nap = automatic.after(period.after, period.woke, before) as? Outlook.Nap ?: return null
-        return ShownEstimate(nap.at, nap.ageOnlyWindow?.let { nap.woke.plus(it) })
-    }
-
-    /** Leaves out nights and gaps in logging, by the same rule the prediction learns from. */
-    private fun believable(period: AwakePeriod): Boolean {
-        val zone = period.after.endZone ?: period.after.startZone
-        val typical = WakeWindows.forMonths(baby.months(period.woke.atZone(zone).toLocalDate()))
-        val longest = typical?.longest?.toLong() ?: config.manualWindow?.toMinutes() ?: return false
-        return automatic.counts(period, longest)
-    }
-
-    private fun error(estimate: Instant, period: AwakePeriod): Long =
-        Duration.between(period.woke.plus(period.length), estimate).abs().toMinutes()
 
     private fun <T> List<T>.average(length: (T) -> Duration): Duration? =
         if (isEmpty()) null else Duration.ofMinutes(Math.round(map { length(it).toMinutes() }.average()))

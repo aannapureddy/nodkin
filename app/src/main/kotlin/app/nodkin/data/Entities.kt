@@ -67,6 +67,8 @@ data class PredictionEntity(
     val manual: Boolean,
     /** When the parent was alerted about this waking, if they were. */
     val alertedMs: Long?,
+    /** How far either side the range went. Null before 0.13.0, when it was always 15 minutes. */
+    val marginMinutes: Long? = null,
 )
 
 /** There is one baby, so there is one row. */

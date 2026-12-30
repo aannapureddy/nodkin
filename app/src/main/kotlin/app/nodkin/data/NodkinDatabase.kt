@@ -38,7 +38,7 @@ interface SleepDao {
     @Query("SELECT * FROM sleep ORDER BY startMs")
     suspend fun all(): List<SleepEntity>
 
-    /** More than two weeks of sleeps, which is all the prediction looks at. */
+    /** More than four weeks of sleeps: two that are scored, and the two before each of them. */
     @Query("SELECT * FROM sleep ORDER BY startMs DESC LIMIT 400")
     fun watchRecent(): Flow<List<SleepEntity>>
 
@@ -130,9 +130,9 @@ interface PredictionDao {
 
 @Database(
     entities = [SleepEntity::class, BabyEntity::class, ImportEntity::class, PredictionEntity::class, FeedEntity::class],
-    version = 6,
+    version = 7,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
-        AutoMigration(from = 5, to = 6)],
+        AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
 )
 abstract class NodkinDatabase : RoomDatabase() {
     abstract fun sleeps(): SleepDao

@@ -2,10 +2,12 @@ package app.nodkin.data
 
 import androidx.room.withTransaction
 import app.nodkin.core.predict.DayPlanner
+import app.nodkin.core.predict.NapRecord
 import app.nodkin.core.predict.Outlook
 import app.nodkin.core.predict.PlannedNap
 import app.nodkin.core.predict.PredictionConfig
 import app.nodkin.core.predict.Predictor
+import app.nodkin.core.predict.ShownEstimate
 import app.nodkin.core.sleep.Sleep
 import java.time.Clock
 import java.time.Duration
@@ -34,15 +36,15 @@ class PredictionRepository(
 ) {
     /** Follows every change to the sleeps, the baby or the window. Null before setup. */
     val current: Flow<Prediction?> =
-        combine(db.baby().watch(), db.sleeps().watchRecent(), settings.manualWindow) { baby, sleeps, manual ->
-            baby?.let { predict(it.toModel(), sleeps, manual) }
+        combine(db.baby().watch(), db.sleeps().watchRecent(), db.predictions().watchAll(), settings.manualWindow) { baby, sleeps, made, manual ->
+            baby?.let { predict(it.toModel(), sleeps, made, manual) }
         }
 
     /** Works out the outlook again and records it, so Reports can compare it with what happened. */
     suspend fun update(): Prediction? {
         val manual = settings.manualWindow.first()
         return db.withTransaction {
-            val prediction = db.baby().get()?.let { predict(it.toModel(), db.sleeps().recent(), manual) }
+            val prediction = db.baby().get()?.let { predict(it.toModel(), db.sleeps().recent(), db.predictions().all(), manual) }
             (prediction?.outlook as? Outlook.Nap)?.let { record(it) }
             db.predictions().deleteOrphans()
             db.predictions().fillActualStarts()
@@ -67,14 +69,25 @@ class PredictionRepository(
             afterShortNap = nap.basis.afterShortNap,
             manual = nap.basis.manual,
             alertedMs = before?.alertedMs,
+            marginMinutes = nap.margin.toMinutes(),
         )
         // Unchanged estimates keep the time they were first made.
         if (before?.copy(madeMs = new.madeMs, actualMs = null) != new) db.predictions().put(new)
     }
 
-    private fun predict(baby: Baby, rows: List<SleepEntity>, manual: Int?): Prediction {
-        val config = PredictionConfig(manualWindow = manual?.let { Duration.ofMinutes(it.toLong()) })
+    private fun predict(baby: Baby, rows: List<SleepEntity>, made: List<PredictionEntity>, manual: Int?): Prediction {
+        val fixed = PredictionConfig(manualWindow = manual?.let { Duration.ofMinutes(it.toLong()) })
         val sleeps = rows.map { it.toModel() }
+        val woke = sleeps.maxByOrNull { it.start }?.end
+        // Only the range comes from the record. The estimate, and so the alert, stay as they were.
+        val margin = woke?.let { NapRecord(baby.facts(), fixed, sleeps, made.shown(), NapRecord.since(it)).marginAt(it) }
+        val config = if (margin == null) fixed else fixed.copy(margin = margin)
         return Prediction(Predictor(baby.facts(), config).outlook(sleeps), baby, config, sleeps)
     }
+}
+
+/** What was shown after each waking, by the sleep before it. */
+fun List<PredictionEntity>.shown(): Map<String, ShownEstimate> = associate { row ->
+    val margin = row.marginMinutes?.let(Duration::ofMinutes) ?: PredictionConfig().margin
+    row.sleepId to ShownEstimate(Instant.ofEpochMilli(row.predictedMs), row.ageOnlyMs?.let(Instant::ofEpochMilli), margin)
 }

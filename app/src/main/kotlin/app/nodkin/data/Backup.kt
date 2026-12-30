@@ -110,6 +110,7 @@ data class BackupPrediction(
     val afterShortNap: Boolean = false,
     val manual: Boolean = false,
     val alerted: String? = null,
+    val marginMinutes: Long? = null,
 )
 
 @Serializable
@@ -450,6 +451,7 @@ private fun PredictionEntity.toBackup() = BackupPrediction(
     afterShortNap = afterShortNap,
     manual = manual,
     alerted = alertedMs?.let(::text),
+    marginMinutes = marginMinutes,
 )
 
 private fun BackupPrediction.toEntity() = PredictionEntity(
@@ -464,4 +466,5 @@ private fun BackupPrediction.toEntity() = PredictionEntity(
     afterShortNap = afterShortNap,
     manual = manual,
     alertedMs = alerted?.let(::ms),
+    marginMinutes = marginMinutes,
 )

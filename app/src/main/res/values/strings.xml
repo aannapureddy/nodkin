@@ -478,8 +478,8 @@
     </plurals>
     <string name="accuracy_text">Typical gap between the predicted and actual start of the next sleep.</string>
     <plurals name="accuracy_inside">
-        <item quantity="one">%1$d of %2$d sleep began inside the %3$d-minute range.</item>
-        <item quantity="other">%1$d of %2$d sleeps began inside the %3$d-minute range.</item>
+        <item quantity="one">%1$d of %2$d nap started in the range.</item>
+        <item quantity="other">%1$d of %2$d naps started in the range.</item>
     </plurals>
     <string name="accuracy_caveat">Alerts nudge you to start naps on time, so this can look better than it is. Imported sleeps are compared with what Nodkin would have predicted.</string>
     <string name="total_sleep">Total sleep, hours a day</string>

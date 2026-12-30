@@ -45,7 +45,6 @@ import app.nodkin.R
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedReport
 import app.nodkin.core.feed.VolumeUnit
-import app.nodkin.core.predict.PredictionConfig
 import app.nodkin.core.report.Accuracy
 import app.nodkin.core.report.DayTotal
 import app.nodkin.core.report.Report
@@ -221,10 +220,9 @@ private fun AccuracySection(accuracy: Accuracy?) {
         val longest = maxOf(accuracy.medianError, accuracy.ageOnlyMedianError ?: 0.0, 1.0)
         ErrorBar(stringResource(R.string.app_name_plain), accuracy.medianError, longest, NodkinColors.Sleep)
         accuracy.ageOnlyMedianError?.let { ErrorBar(stringResource(R.string.age_alone), it, longest, NodkinColors.Quiet) }
-        val range = PredictionConfig().margin.multipliedBy(2).toMinutes().toInt()
         Text(
             stringResource(R.string.accuracy_text) + " " +
-                pluralStringResource(R.plurals.accuracy_inside, accuracy.sleeps, accuracy.insideRange, accuracy.sleeps, range),
+                pluralStringResource(R.plurals.accuracy_inside, accuracy.sleeps, accuracy.insideRange, accuracy.sleeps),
             style = NodkinText.Small,
             color = NodkinColors.Quiet,
         )
