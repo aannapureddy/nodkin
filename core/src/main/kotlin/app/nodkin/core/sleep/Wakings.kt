@@ -22,12 +22,23 @@ data class Night(val date: LocalDate, val asleep: Duration, val wakings: List<Wa
 object Wakings {
     /** Every waking among [sleeps], oldest first. The last wake-up of a night isn't one, because no night sleep follows it. */
     fun among(sleeps: List<Sleep>): List<Waking> = sleeps.sortedBy { it.start }.zipWithNext().mapNotNull { (before, after) ->
-        val gap = Waking(before, after).takeIf { before.end != null && sameNight(before, after) && !before.upForDay }
-        gap?.takeIf { it.length >= Shortest }
+        if (goesOn(before, after)) Waking(before, after).takeIf { it.length >= Shortest } else null
     }
 
-    private fun sameNight(a: Sleep, b: Sleep) =
-        a.type == SleepType.NIGHT && b.type == SleepType.NIGHT && nightOf(a) == nightOf(b)
+    /** The night sleeps among [sleeps], those of one night together. */
+    fun nights(sleeps: List<Sleep>): List<List<Sleep>> {
+        val nights = mutableListOf<MutableList<Sleep>>()
+        var last: Sleep? = null
+        for (sleep in sleeps.sortedBy { it.start }) {
+            if (last != null && goesOn(last, sleep)) nights.last() += sleep else if (sleep.type == SleepType.NIGHT) nights += mutableListOf(sleep)
+            last = sleep
+        }
+        return nights
+    }
+
+    /** Whether [b], the next sleep after [a], is more of the same night. */
+    private fun goesOn(a: Sleep, b: Sleep) =
+        a.type == SleepType.NIGHT && b.type == SleepType.NIGHT && a.end != null && !a.upForDay && nightOf(a) == nightOf(b)
 
     /** A night runs from noon to noon. */
     private fun nightOf(sleep: Sleep): LocalDate {

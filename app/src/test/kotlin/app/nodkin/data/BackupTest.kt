@@ -223,6 +223,18 @@ class BackupTest {
     }
 
     @Test
+    fun `an added waking survives a restore, and older versions refuse the file`() = runTest {
+        fill()
+        val marked = rows[2].copy(wakingAdded = true)
+        db.sleeps().put(marked)
+        val text = backups.export()
+        assertTrue("\"format\": 5," in text)
+        backups.deleteEverything()
+        backups.restore((backups.check(text) as BackupCheck.Good).backup)
+        assertEquals(marked, db.sleeps().byId("d"))
+    }
+
+    @Test
     fun `a feed with only a side stays not recorded, and older versions refuse the file`() = runTest {
         val now = Instant.ofEpochMilli(9_000_000)
         val sideOnly = FeedRules.typed("s", Instant.ofEpochMilli(3_000_000), la, Duration.ZERO, Duration.ZERO, Side.RIGHT, now)

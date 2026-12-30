@@ -51,7 +51,10 @@ data class BackupFile(
         const val APP = "nodkin"
 
         /** The newest format this version reads. */
-        const val FORMAT = 4
+        const val FORMAT = 5
+
+        /** A feed can have no minutes. Before a waking could be marked as added by hand. */
+        const val WITHOUT_MINUTES = 4
 
         /** A sleep can count as something else in estimates. Before feeds could have no minutes. */
         const val TWO_LABELS = 3
@@ -201,7 +204,8 @@ class BackupRepository(
         return BackupFile(
             app = BackupFile.APP,
             format = when {
-                feeds.any { !it.timeRecorded } -> BackupFile.FORMAT
+                (sleeps + imports.flatMap { it.replaced }).any { it.wakingAdded } -> BackupFile.FORMAT
+                feeds.any { !it.timeRecorded } -> BackupFile.WITHOUT_MINUTES
                 (sleeps + imports.flatMap { it.replaced }).any { it.clockType != null } -> BackupFile.TWO_LABELS
                 feeds.isEmpty() -> BackupFile.WITHOUT_FEEDS
                 else -> BackupFile.WITH_FEEDS

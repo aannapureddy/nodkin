@@ -61,4 +61,4 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - An imported feed that used both sides has no last side, because the file doesn't say.
 - Importing a file again adds only what is missing, even after edits. A feed logged in both apps keeps Nodkin's version: breast feeds that overlap, or bottles within 5 minutes.
 - A past feed needs a side or minutes, not both. Without minutes they are stored as empty, never zero, and the feed is a moment: it can't overlap another. It counts as a feed and a side, and reports note how many had no minutes.
-- A backup with feeds is marked format 2, 3 if a usual bedtime changed a sleep's label, or 4 if a feed has no minutes. Older versions refuse what they can't read rather than change it. Older backups still open.
+- A backup with feeds is marked format 2, 3 if a usual bedtime changed a sleep's label, 4 if a feed has no minutes, or 5 if a waking was added by hand. Older versions refuse what they can't read rather than change it. Older backups still open.

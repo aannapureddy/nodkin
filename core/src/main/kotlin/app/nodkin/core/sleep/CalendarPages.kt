@@ -35,16 +35,23 @@ data class DayPage(
     val woke: Instant?,
     private val countFrom: Instant,
     private val countTo: Instant,
-    private val nightsFrom: Instant,
-    private val nightsTo: Instant,
+    private val morningsFrom: Instant,
+    private val morningsTo: Instant,
 ) : Stretch {
     /**
      * The sleeps that count toward this day's totals, whole. Each counts on one page only, so the
-     * end of the previous night, drawn at the top of this one, belongs to the page before. Without a
-     * logged wake-up, a night goes on until noon, so its last part can't land on the next page.
+     * end of the previous night, drawn at the top of this one, belongs to the page before. A night
+     * with wakings counts where its first part does, wherever in the world it was slept.
      */
-    fun counted(sleeps: List<Sleep>): List<Sleep> = sleeps.filter {
-        if (it.type == SleepType.NIGHT) it.start >= nightsFrom && it.start < nightsTo else it.start >= countFrom && it.start < countTo
+    fun counted(sleeps: List<Sleep>): List<Sleep> {
+        val nights = Wakings.nights(sleeps).filter { counts(it.first()) }.flatten().toSet()
+        return sleeps.filter { if (it.type == SleepType.NIGHT) it in nights else counts(it) }
+    }
+
+    private fun counts(sleep: Sleep): Boolean {
+        // Without a logged wake-up, a night goes on until noon. This is the end of one, whose beginning isn't logged.
+        val endOfNight = sleep.type == SleepType.NIGHT && sleep.start.atZone(sleep.startZone).toLocalTime() < LocalTime.NOON
+        return if (endOfNight) sleep.start >= morningsFrom && sleep.start < morningsTo else sleep.start >= countFrom && sleep.start < countTo
     }
 
     /** Time asleep in the sleeps of one [type] that count toward this day. Time awake between them is left out. */
