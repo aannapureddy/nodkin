@@ -109,8 +109,8 @@ class SleepTest {
         assertEquals(null, sleep(at("2030-05-01T21:00"), null).labelled(bedtime).clockType)
         val chosen = evening.chosen(SleepType.NIGHT)
         assertEquals(SleepType.NIGHT to SleepType.NIGHT, chosen.type to chosen.typeForEstimates)
-        // Still asked about when it would have been before.
-        assertEquals(sleep(evening.start, null).isUnusuallyLong(at("2030-05-01T23:05")), evening.isUnusuallyLong(at("2030-05-01T23:05")))
+        assertEquals("asked about like any night", listOf(false, true), listOf("09:04", "09:05").map { evening.isUnusuallyLong(at("2030-05-02T$it")) })
+        assertTrue(evening.chosen(SleepType.NAP).isUnusuallyLong(at("2030-05-01T23:05")))
     }
 
     @Test

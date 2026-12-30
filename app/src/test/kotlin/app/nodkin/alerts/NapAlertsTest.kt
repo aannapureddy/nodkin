@@ -147,11 +147,11 @@ class NapAlertsTest {
     }
 
     @Test
-    fun `a night by bedtime alone is still asked about after 4 hours`() {
+    fun `a night by bedtime alone is asked about after 14 hours`() {
         now = at("19:05")
         val night = Sleep("n", now, zone).labelled(LocalTime.of(19, 30))
         alerts.checkOnLongSleep(night)
         @Suppress("DEPRECATION")
-        assertEquals(listOf(at("23:05").toEpochMilli()), alarms.scheduledAlarms.map { it.triggerAtMs })
+        assertEquals(listOf(now.plus(Duration.ofHours(14)).toEpochMilli()), alarms.scheduledAlarms.map { it.triggerAtMs })
     }
 }

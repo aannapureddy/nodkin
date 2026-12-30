@@ -62,7 +62,7 @@ Default to a dark theme with large touch targets, readable contrast and screen-r
 
 ## Timer
 
-Save the start time immediately and calculate elapsed time from it. Never rely on a running background counter. After a force-close or restart, the timer must still be correct. If a nap runs past 4 hours, ask whether it is still going; never stop it automatically.
+Save the start time immediately and calculate elapsed time from it. Never rely on a running background counter. After a force-close or restart, the timer must still be correct. If a nap runs past 4 hours, or a sleep labeled night past 14, ask whether it is still going; never stop it automatically.
 
 ## Prediction rules
 

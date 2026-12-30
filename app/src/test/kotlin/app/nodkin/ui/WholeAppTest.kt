@@ -110,9 +110,9 @@ class WholeAppTest {
     }
 
     @Test
-    fun `a night by bedtime alone is asked about after 4 hours on the timer`() {
-        val zone = makeIt("23:20")
-        val start = now.minus(Duration.ofMinutes(255))
+    fun `a night by bedtime alone is asked about after 14 hours on the timer`() {
+        val zone = makeIt("09:20")
+        val start = now.minus(Duration.ofMinutes(855))
         runBlocking { app.sleeps.save(Sleep("n", start, zone).labelled(LocalTime.of(19, 30))) }
         assertEquals(SleepType.NIGHT, runBlocking { app.sleeps.byId("n") }?.type)
         ActivityScenario.launch(MainActivity::class.java).use {
