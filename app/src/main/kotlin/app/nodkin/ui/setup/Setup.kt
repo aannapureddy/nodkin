@@ -70,7 +70,12 @@ fun Setup(onSave: (Baby) -> Unit, onImported: (String) -> Unit) {
     val pickExport = rememberLauncherForActivityResult(PickExport()) { uri: Uri? ->
         uri?.let { imports.open(it, details, onReady = {}, onProblem = ::tell) }
     }
-    BackHandler(choosing) { if (imports.preview != null) imports.close() else choosing = false }
+    // Never one left from before, whose import would save older details or none.
+    val previewing = imports.preview != null && imports.baby == details
+    BackHandler(choosing) {
+        if (!previewing) choosing = false
+        imports.close()
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -89,7 +94,7 @@ fun Setup(onSave: (Baby) -> Unit, onImported: (String) -> Unit) {
                     setup = true,
                     onRestore = restore,
                 )
-                imports.preview != null -> ImportScreen(
+                previewing -> ImportScreen(
                     model = imports,
                     onImport = {
                         imports.save(
@@ -102,7 +107,10 @@ fun Setup(onSave: (Baby) -> Unit, onImported: (String) -> Unit) {
                 else -> EarlierRecords(
                     onImport = { pickExport.launch(PickExport.AnyFile) },
                     onRestore = restore,
-                    onSkip = { onSave(baby) },
+                    onSkip = {
+                        imports.close()
+                        onSave(baby)
+                    },
                 )
             }
         }
