@@ -5,13 +5,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedRules
@@ -30,6 +34,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,6 +100,24 @@ class CalendarViewTest {
     fun `midnight is marked with the new date`() {
         show(listOf(lastNight, tonight.copy(end = null, endZone = null)), "08T02:05")
         compose.onNodeWithContentDescription("Tuesday, December 8").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the new date is whole at double text size`() {
+        RuntimeEnvironment.setFontScale(2f)
+        show(listOf(lastNight), "08T02:05")
+        val shown = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Dec 8").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(shown) }
+        assertEquals("Dec 8".length, shown.single().getLineEnd(0, visibleEnd = true))
+        assertFalse(shown.single().didOverflowWidth)
+    }
+
+    @Test
+    fun `a short last sleep doesn't cover the wake-up`() {
+        show(listOf(sleep("06T20:00", "07T06:20", SleepType.NIGHT).copy(end = at("07T05:50")), sleep("07T06:25", "07T06:35", SleepType.NIGHT)), "07T09:00")
+        val last = compose.onNodeWithContentDescription("Night sleep, 6:25 to 6:35 AM, 10 minutes").getBoundsInRoot()
+        val label = compose.onNodeWithContentDescription("Up 6:35 AM").getBoundsInRoot()
+        assertTrue("$last $label", last.bottom <= label.top)
     }
 
     @Test
