@@ -68,7 +68,7 @@ Save the start time immediately and calculate elapsed time from it. Never rely o
 
 1. Calculate age in completed calendar months, from the due date if the baby was born before 37 weeks, otherwise from the birth date.
 2. Under 2 months, log only and show “Too early to predict; follow sleepy cues.”
-3. Use these wake windows in minutes, as shortest / start / longest: 2 months 45/75/105; 3 months 60/90/120; 4–5 months 90/120/150; 6 months 120/150/180; 7–9 months 150/180/210; 10–12 months 180/210/240. From 13 months, require a manual window. Keep these in one config file.
+3. Use these wake windows in minutes, as shortest / start / longest: 2 months 45/75/105; 3 months 60/90/120; 4–5 months 90/120/150; 6 months 120/150/180; 7–9 months 150/180/210; 10–12 months 180/210/240. From 7 days before a birthday that changes the window to 7 days after it, move each number in a straight line from the old value to the new one (since 0.15.0). From 13 months, require a manual window. Keep these in one config file.
 4. Take awake periods from the last 14 days. Use only daytime periods, meaning the baby woke between 06:00 and 19:59 (configurable), so night feeds do not skew the result. If a usual bedtime is set, also group them by position: before the first nap, between naps, before bedtime. Otherwise keep one daytime group. Exclude periods under 20 minutes or more than 1.5 times the longest value.
 5. Let n be the number of periods in the matching group and M their median. Personal weight = n / (n + 5). Window = weight × M + (1 − weight) × start value.
 6. If the last nap was under 30 minutes, multiply the window by 0.9. This is an assumption, so make it configurable.

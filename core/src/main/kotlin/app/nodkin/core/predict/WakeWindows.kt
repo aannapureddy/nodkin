@@ -32,7 +32,7 @@ object WakeWindows {
 
     /**
      * The typical window for [baby] on [date], or null outside the range. A change of age starts
-     * 7 days before its birthday and is complete 7 days after, so an estimate never jumps overnight.
+     * 7 days before its birthday and is complete 7 days after, so the typical window never jumps overnight.
      * The first window and the switch to a manual one have nothing to change from or to, so they don't ease.
      */
     fun on(date: LocalDate, baby: BabyFacts): WindowOnDate? {

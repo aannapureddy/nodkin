@@ -14,6 +14,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.11.0 | A past feed can be saved with only a side | Done |
 | 0.12.0 | Setup offers import, restore or skip after the baby's details | Done |
 | 0.13.0 | The nap range is as wide as its record says it should be | Done |
+| 0.15.0 | Estimates move gradually into the next age over two weeks | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## How calendar days work
@@ -35,7 +36,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 
 ## Growing into the next age
 
-- The age table has steps. Around a birthday that changes the window, each number moves in a straight line from 7 days before to 7 days after, so no estimate jumps overnight.
+- The age table has steps. Around a birthday that changes the window, each number moves in a straight line from 7 days before to 7 days after, so the typical window never jumps overnight. An estimate still can, a little, when older long periods start to count.
 - `WakeWindows.on(date, baby)` is the only way estimates, learning and scoring read the table, so they can't disagree. Only the final estimate is rounded.
 - The first estimate at 2 months and the switch to a manual window at 13 months don't ease. A manual window always wins.
 

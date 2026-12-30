@@ -127,6 +127,26 @@ class AgeChangeTest {
         val woke = at(september(30), "19:00") // Already October 1 in Tokyo.
         fun window(zone: ZoneId) = (Predictor(baby).after(Sleep("s", woke.minusSeconds(3600), zone, woke, zone, SleepType.NAP), woke, emptyList()) as Outlook.Nap).window.toMinutes()
         assertEquals(103L to 105L, window(zone) to window(tokyo))
+
+        fun after(sleep: Sleep) = (Predictor(baby).after(sleep, sleep.end!!, emptyList()) as Outlook.Nap).window.toMinutes()
+        assertEquals("the zone it woke in", 103L, after(Sleep("s", woke.minusSeconds(3600), tokyo, woke, zone, SleepType.NAP)))
+        assertEquals("the day it woke", 105L, after(Sleep("n", at(september(30), "21:00"), zone, at(october(1), "07:00"), zone, SleepType.NIGHT)))
+    }
+
+    @Test
+    fun `the age-only comparison moves too, with or without the parent's own window`() {
+        val manual = PredictionConfig(manualWindow = Duration.ofMinutes(100))
+        // 92.14, 105 and 117.86 minutes.
+        val days = listOf(september(25) to 92L, october(1) to 105L, october(7) to 118L)
+        for ((date, minutes) in days) for (config in listOf(PredictionConfig(), manual)) {
+            assertEquals("$date", minutes, estimate(date, usual, config).ageOnlyWindow?.toMinutes())
+        }
+    }
+
+    @Test
+    fun `an estimate stays under the moving longest window`() {
+        val long = List(57) { 175L }
+        assertEquals(listOf(120L, 135L, 150L), listOf(september(24), october(1), october(8)).map { window(it, long) })
     }
 
     /** The longest period that still counts is 1.5 times the longest window: 180 minutes before, 202.5 on the birthday, 225 after. */
@@ -136,9 +156,11 @@ class AgeChangeTest {
         assertEquals(listOf(1, 0), listOf(180L, 181L).map { learned(september(24), it) })
         assertEquals(listOf(1, 0), listOf(202L, 203L).map { learned(october(1), it) })
         assertEquals(listOf(1, 0), listOf(225L, 226L).map { learned(october(8), it) })
+        // 1.5 times 130.71 is 196.07. Dropping the fraction first would give 195.
+        assertEquals(listOf(1, 0), listOf(196L, 197L).map { learned(september(29), it) })
 
-        fun scored(date: LocalDate, minutes: Long): Int {
-            val first = lastNap(date)
+        fun scored(date: LocalDate, minutes: Long, woke: String = "10:00"): Int {
+            val first = at(date, woke).let { nap(it.minusSeconds(3600), it) }
             val second = first.end!!.plusSeconds(minutes * 60)
             val sleeps = listOf(first, nap(second, second.plusSeconds(3600)))
             return NapRecord(baby, PredictionConfig(), sleeps, emptyMap(), Instant.EPOCH).scores.size
@@ -146,5 +168,7 @@ class AgeChangeTest {
         assertEquals(listOf(1, 0), listOf(180L, 181L).map { scored(september(24), it) })
         assertEquals(listOf(1, 0), listOf(202L, 203L).map { scored(october(1), it) })
         assertEquals(listOf(1, 0), listOf(225L, 226L).map { scored(october(8), it) })
+        assertEquals(listOf(1, 0), listOf(196L, 197L).map { scored(september(29), it) })
+        assertEquals("still September 30 for the baby, though October 1 in UTC", listOf(1, 0), listOf(199L, 201L).map { scored(september(30), it, "18:00") })
     }
 }
