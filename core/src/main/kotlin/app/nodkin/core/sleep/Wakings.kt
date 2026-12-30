@@ -36,6 +36,18 @@ object Wakings {
         return nights
     }
 
+    /**
+     * The date a [night] counts on: the one it began on, by the clock where the baby slept. Sleeping
+     * again after that morning's wake-up counts on the new day.
+     */
+    fun dateOf(night: List<Sleep>, sleeps: List<Sleep>): LocalDate {
+        val first = night.first()
+        val evening = nightOf(first)
+        val local = first.start.atZone(first.startZone)
+        val morning = morningWakeUp(sleeps, local.toLocalDate(), local.zone)
+        return if (morning != null && first.start >= morning) local.toLocalDate() else evening
+    }
+
     /** Whether [b], the next sleep after [a], is more of the same night. */
     private fun goesOn(a: Sleep, b: Sleep) =
         a.type == SleepType.NIGHT && b.type == SleepType.NIGHT && a.end != null && !a.upForDay && nightOf(a) == nightOf(b)
