@@ -46,6 +46,11 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - The learned bedtime never labels a sleep, and doesn't group the awake periods that nap estimates learn from. Only one the parent set does.
 - Wake-ups that bedtime follows aren't scored in the nap record.
 
+## The day's plan and past naps
+
+- Each planned nap builds on the ones before it, so only the next one is "Likely". The rest say "Rough guess", drawn and spoken.
+- "Add a past nap" offers half an hour in the middle of the longest daytime stretch with nothing logged on the day shown. The parent changes the times before saving. It never offers a time outside the day shown or over a sleep. With little room, as in split screen, the button is a "+" over the corner of the day.
+
 ## Growing into the next age
 
 - The age table has steps. Around a birthday that changes the window, each number moves in a straight line from 7 days before to 7 days after, so the typical window never jumps overnight. An estimate still can, a little, when older long periods start to count.

@@ -54,7 +54,7 @@ Store times in UTC with the original time zone. Allow only one running sleep. Re
 
 1. **Home:** time awake or asleep, one large start/stop button, next nap as a range, and today’s naps.
 2. **Timer:** elapsed time, adjustable start time, stop, and discard with confirmation.
-3. **Calendar:** day timeline and week view. Tap a nap to edit it; tap a gap to add one. Each day runs from one morning to the next (since 0.9.0; before that, midnight to midnight). Sleeps are split between days for display only.
+3. **Calendar:** day timeline and week view. Tap a nap to edit it; tap a gap, or "Add a past nap" (since 0.17.0), to add one. Each day runs from one morning to the next (since 0.9.0; before that, midnight to midnight). Sleeps are split between days for display only.
 4. **Reports:** daily sleep, nap count, average nap length, and predicted versus actual start, over 7, 14 and 30 days.
 5. **Settings:** baby profile, alerts, manual windows, Huckleberry import, export, backup restore and delete all data.
 
@@ -77,7 +77,7 @@ Save the start time immediately and calculate elapsed time from it. Never rely o
 9. If the predicted start is within 90 minutes of usual bedtime, or later, show bedtime instead of another nap. Skip this rule if no usual bedtime is known. After a waking between 20:00 and 05:59, make no nap prediction and send no alert. Since 0.16.0 the usual bedtime can be learned from recent nights, and evening wake-ups before the night has begun are estimated too: see “Tonight's bedtime” in the roadmap.
 10. Recalculate after any sleep is started, stopped, added, edited or deleted. Give a one-line reason, such as “Based on 5 recent naps and age.”
 
-To plan the rest of the day, repeat these rules using the median length of recent naps, or 60 minutes if there are fewer than 3.
+To plan the rest of the day, repeat these rules using the median length of recent naps, or 60 minutes if there are fewer than 3. Every planned nap after the next one is labeled "Rough guess" (since 0.17.0).
 
 ## Notifications
 
