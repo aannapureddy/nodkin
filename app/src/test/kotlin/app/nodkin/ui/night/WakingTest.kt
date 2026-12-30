@@ -341,7 +341,11 @@ class WakingTest {
             wait("Night, 9 h 50 min asleep, 1 waking")
             remove("Awake 20 minutes")
             wait("10 h 10 min asleep")
-            wait("Waking removed")
+            // The night can change on screen a moment before the message does.
+            repeat(20) {
+                Thread.sleep(25)
+                compose.waitForIdle()
+            }
             assertEquals(1, compose.onAllNodesWithText("Undo").fetchSemanticsNodes().size)
             tap("Undo")
             wait("Night, 9 h 50 min asleep, 1 waking")

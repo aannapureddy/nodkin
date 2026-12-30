@@ -137,22 +137,48 @@ class WakingsTest {
     }
 
     @Test
-    fun `nights slept far away stay whole`() {
-        for ((slept, viewed) in listOf("Europe/Paris" to "America/Los_Angeles", "Asia/Kolkata" to "America/Los_Angeles", "Asia/Kolkata" to "America/New_York", "Asia/Tokyo" to "America/New_York", "Asia/Tokyo" to "America/Chicago", "Europe/London" to "America/New_York", "America/New_York" to "America/Los_Angeles")) {
+    fun `nights slept far away stay whole, each on the date it began`() {
+        val cities = listOf("America/Los_Angeles", "America/Chicago", "America/New_York", "Europe/London", "Europe/Paris", "Asia/Kolkata", "Asia/Tokyo", "Pacific/Auckland", "Pacific/Honolulu")
+        val broken = listOf("20:30" to "01:10", "01:35" to "04:20", "04:40" to "06:50")
+        val unbroken = listOf("20:30" to "06:50")
+        val late = listOf("00:30" to "06:50")
+        val weeks = listOf(List(3) { broken }, listOf(broken, unbroken, broken), listOf(unbroken, broken, unbroken), listOf(broken, late, broken), List(3) { unbroken })
+        for (slept in cities) for (viewed in cities) for (week in weeks) {
             val there = ZoneId.of(slept)
-            fun part(date: LocalDate, from: String, to: String): Sleep {
+            val sleeps = week.flatMapIndexed { index, night ->
+                val date = monday.plusDays(index.toLong())
                 fun at(time: String) = date.plusDays(if (time < "12:00") 1 else 0).atTime(LocalTime.parse(time)).atZone(there).toInstant()
-                return Sleep("$date $from", at(from), there, at(to), there, SleepType.NIGHT)
+                night.map { (from, to) -> Sleep("$date $from", at(from), there, at(to), there, SleepType.NIGHT) }
             }
-            val dates = (0L..2L).map(monday::plusDays)
-            val sleeps = dates.flatMap { listOf(part(it, "20:30", "01:10"), part(it, "01:35", "04:20"), part(it, "04:40", "06:50")) }
-            val home = ZoneId.of(viewed)
-            val pages = CalendarPages(sleeps, home, null, monday.plusDays(6).atStartOfDay(home).toInstant())
+            val here = ZoneId.of(viewed)
+            val pages = CalendarPages(sleeps, here, null, monday.plusDays(6).atStartOfDay(here).toInstant())
+            val expected = week.mapIndexed { index, night ->
+                Triple(monday.plusDays(index.toLong()), mapOf(broken to 575L, unbroken to 620L, late to 380L).getValue(night), night.size - 1)
+            }
             val nights = (-2L..4L).mapNotNull { pages.page(monday.plusDays(it)).night(sleeps, now) }
-            // 8:30 PM in Tokyo is 5:30 AM in Chicago, before the page turns, so there the whole night counts a day earlier.
-            val listed = if (viewed == "America/Chicago") dates.map { it.minusDays(1) } else dates
-            assertEquals("$slept from $viewed", listed.map { Triple(it, minutes(575), 2) }, nights.map { Triple(it.date, it.asleep, it.wakings.size) })
+            assertEquals("$slept from $viewed", expected, nights.map { Triple(it.date, it.asleep.toMinutes(), it.wakings.size) })
         }
+    }
+
+    @Test
+    fun `sleeping again after up for the day belongs to the new day far away too`() {
+        for (slept in listOf("Europe/Paris", "Asia/Kolkata", "Asia/Tokyo", "Pacific/Auckland")) {
+            val there = ZoneId.of(slept)
+            fun part(from: String, to: String, up: Boolean = false) = Sleep(
+                from, LocalDateTime.parse("2026-12-$from").atZone(there).toInstant(), there,
+                LocalDateTime.parse("2026-12-$to").atZone(there).toInstant(), there, SleepType.NIGHT, upForDay = up,
+            )
+            val sleeps = listOf(part("07T20:30", "08T05:20", up = true), part("08T05:40", "08T07:00"))
+            val pages = CalendarPages(sleeps, zone, null, now)
+            assertEquals(slept, listOf(530L, 80L), listOf(monday, monday.plusDays(1)).map { pages.page(it).night(sleeps, now)?.asleep?.toMinutes() })
+        }
+    }
+
+    @Test
+    fun `a nap in the middle of a night leaves it on one day and is no waking`() {
+        val sleeps = listOf(night("07T20:30", "08T01:00"), nap("08T01:30", "08T02:00"), night("08T02:30", "08T06:40"))
+        val night = checkNotNull(monday(*sleeps.toTypedArray()))
+        assertEquals(520L to 0, night.asleep.toMinutes() to night.wakings.size)
     }
 
     @Test
