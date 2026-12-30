@@ -94,7 +94,7 @@ class BedtimeTest {
     fun `gone by morning when the night wasn't logged`() {
         val last = sleep("10T19:40", "10T20:25")
         val prediction = prediction(last)
-        now.value = at("11T03:44")
+        now.value = at("11T01:44")
         val day = mutableStateOf(false)
         compose.setContent {
             NodkinTheme {
@@ -112,7 +112,7 @@ class BedtimeTest {
         assertEquals("the estimate and its reason", 2, shown())
         day.value = true
         assertEquals(1, shown())
-        now.value = at("11T03:45")
+        now.value = at("11T01:45")
         assertEquals(0, shown())
         day.value = false
         assertEquals(0, shown())
