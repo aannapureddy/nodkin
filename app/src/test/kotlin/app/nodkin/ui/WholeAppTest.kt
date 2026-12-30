@@ -1,15 +1,22 @@
 package app.nodkin.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
@@ -128,19 +135,54 @@ class WholeAppTest {
             .maxOf { with(it.layoutInfo.density) { it.size.height.toDp() } }
     }
 
+    /** The size its name is drawn at, once it is sure to be whole and on so many [lines]. */
+    private fun nameIsWhole(name: String, window: String, lines: Int = 1) {
+        val shown = mutableListOf<TextLayoutResult>()
+        compose.onAllNodesWithText(name, useUnmergedTree = true)[0].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(shown) }
+        val text = shown.single()
+        assertTrue("$name in $window", !text.hasVisualOverflow && text.lineCount <= lines && text.size.width > 0)
+        val size = text.layoutInput.style.fontSize
+        assertTrue("$name is $size in $window", size.value * RuntimeEnvironment.getFontScale() >= 11f)
+    }
+
+    /** A phone on its side, one with a large display size, split screen above and below, and side by side. */
     @Test
-    @Config(qualifiers = "w914dp-h411dp-land-xxhdpi")
-    fun `on its side, the day keeps its room even with something hidden`() {
+    fun `in a short window the buttons can be read and the day keeps its room`() {
         makeIt("15:00")
-        for (scale in listOf(1f, 2f)) {
-            RuntimeEnvironment.setFontScale(scale)
-            ActivityScenario.launch(MainActivity::class.java).use {
-                openCalendar()
-                val all = roomForDay()
-                toggle("Nights").performClick()
-                wait("Nights hidden")
-                compose.onNodeWithText("Show all").assertIsDisplayed()
-                assertTrue("text x$scale: $all, then ${roomForDay()}", minOf(all, roomForDay()) >= 120.dp)
+        for (size in listOf("w914dp-h411dp-land", "w997dp-h448dp-land", "w800dp-h360dp-land", "w640dp-h360dp-land", "w448dp-h470dp", "w411dp-h440dp", "w490dp-h448dp-land")) {
+            for (scale in listOf(1f, 2f)) {
+                RuntimeEnvironment.setQualifiers("$size-xxhdpi")
+                RuntimeEnvironment.setFontScale(scale)
+                val window = "$size x$scale"
+                ActivityScenario.launch(MainActivity::class.java).use {
+                    openCalendar()
+                    val all = roomForDay()
+                    toggle("Nights").performClick()
+                    wait("Nights hidden")
+                    listOf("Today", "Day", "Week", "Naps", "Nights", "Feeds").forEach { nameIsWhole(it, window) }
+                    val fewest = if (size.substringAfter('w').substringBefore("dp").toInt() >= 700) 120.dp else 64.dp
+                    assertTrue("the day has $all, then ${roomForDay()}, in $window", minOf(all, roomForDay()) >= fewest)
+                    compose.onNodeWithText("Show all").assertIsDisplayed()
+                    toggle("Naps").performClick()
+                    toggle("Feeds").performClick()
+                    wait("Nothing selected")
+                    compose.onNodeWithText("Show all").performClick()
+                    toggle("Nights").performClick()
+                    wait("Nights hidden")
+                    // Two days ago is a date, which is longer than "Today".
+                    repeat(2) { compose.onNodeWithContentDescription("Previous day").performClick() }
+                    compose.waitUntil(10_000) { compose.onAllNodesWithText("Today").fetchSemanticsNodes().isEmpty() }
+                    nameIsWhole(compose.onNode(isHeading()).fetchSemanticsNode().config[SemanticsProperties.Text].single().text, window)
+                    // Week says it too.
+                    compose.onNodeWithText("Week").performClick()
+                    compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Previous week").fetchSemanticsNodes().isNotEmpty() }
+                    nameIsWhole(compose.onNode(isHeading()).fetchSemanticsNode().config[SemanticsProperties.Text].single().text, window, lines = 2)
+                    compose.onNodeWithText("Nights hidden").assertIsDisplayed()
+                    toggle("Naps").performClick()
+                    wait("Nothing selected")
+                    compose.onNodeWithText("Show all").performClick()
+                    toggle("Nights").assertIsOn()
+                }
             }
         }
     }
