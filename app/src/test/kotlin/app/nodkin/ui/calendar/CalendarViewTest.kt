@@ -232,6 +232,22 @@ class CalendarViewTest {
     }
 
     @Test
+    fun `with nothing to add the floating button says so too`() {
+        val asleep = listOf(sleep("06T20:00", null, SleepType.NIGHT))
+        val pages = CalendarPages(asleep, zone, null, at("07T07:30"))
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    Box(Modifier.height(300.dp).width(360.dp)) {
+                        DayView(pages.page(monday), true, asleep, null, null, at("07T07:30"), {}, {}, {})
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Add a past nap").assertIsNotEnabled()
+    }
+
+    @Test
     fun `only the next nap is likely, and the rest are rough guesses, drawn and spoken`() {
         val now = at("07T09:00")
         val sleeps = listOf(lastNight)
