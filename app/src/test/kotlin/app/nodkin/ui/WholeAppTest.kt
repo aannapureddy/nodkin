@@ -141,15 +141,16 @@ class WholeAppTest {
         compose.onAllNodesWithText(name, useUnmergedTree = true)[0].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(shown) }
         val text = shown.single()
         assertTrue("$name in $window", !text.hasVisualOverflow && text.lineCount <= lines && text.size.width > 0)
-        val size = text.layoutInput.style.fontSize
-        assertTrue("$name is $size in $window", size.value * RuntimeEnvironment.getFontScale() >= 11f)
+        // The style keeps the size the text started from, so the size it shrank to comes from its height.
+        val size = text.size.height / text.lineCount / text.layoutInput.density.density / LINE_HEIGHT
+        assertTrue("$name is $size dp high in $window", size >= 11f)
     }
 
     /** A phone on its side, one with a large display size, split screen above and below, and side by side. */
     @Test
     fun `in a short window the buttons can be read and the day keeps its room`() {
         makeIt("15:00")
-        for (size in listOf("w914dp-h411dp-land", "w997dp-h448dp-land", "w800dp-h360dp-land", "w640dp-h360dp-land", "w448dp-h470dp", "w411dp-h440dp", "w490dp-h448dp-land")) {
+        for (size in listOf("w914dp-h411dp-land", "w997dp-h448dp-land", "w800dp-h360dp-land", "w640dp-h360dp-land", "w448dp-h470dp", "w411dp-h440dp", "w360dp-h400dp", "w490dp-h448dp-land")) {
             for (scale in listOf(1f, 2f)) {
                 RuntimeEnvironment.setQualifiers("$size-xxhdpi")
                 RuntimeEnvironment.setFontScale(scale)
@@ -160,7 +161,8 @@ class WholeAppTest {
                     toggle("Nights").performClick()
                     wait("Nights hidden")
                     listOf("Today", "Day", "Week", "Naps", "Nights", "Feeds").forEach { nameIsWhole(it, window) }
-                    val fewest = if (size.substringAfter('w').substringBefore("dp").toInt() >= 700) 120.dp else 64.dp
+                    val width = size.substringAfter('w').substringBefore("dp").toInt()
+                    val fewest = if (width >= 700) 120.dp else if (width >= 400) 64.dp else 40.dp
                     assertTrue("the day has $all, then ${roomForDay()}, in $window", minOf(all, roomForDay()) >= fewest)
                     compose.onNodeWithText("Show all").assertIsDisplayed()
                     toggle("Naps").performClick()
@@ -185,5 +187,10 @@ class WholeAppTest {
                 }
             }
         }
+    }
+
+    private companion object {
+        /** The height of a line of this typeface, for text 1 dp high. */
+        const val LINE_HEIGHT = 1.24f
     }
 }
