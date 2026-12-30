@@ -63,7 +63,7 @@ class BackupTest {
 
     private val replaced = SleepEntity("old", 1, "UTC", 2, "UTC", SleepType.NAP, null, null, "was here", 3, 4)
     private val import = ImportEntity("i", 50, 1, ReplacedSleeps.write(listOf(replaced)), feedCount = 7)
-    private val prediction = PredictionEntity("a", 900_123, 900_200, 5_000_000, 4_900_000, 2_000_000, 5, 81.5, true, false, 6_000, marginMinutes = 35)
+    private val prediction = PredictionEntity("a", 900_123, 900_200, 5_000_000, 4_900_000, 2_000_000, 5, 81.5, true, false, 6_000, marginMinutes = 35, morning = "2030-01-20")
 
     private val alerts = AlertSettings(on = false, lead = Duration.ofMinutes(20), quiet = QuietHours(LocalTime.of(19, 30), LocalTime.of(5, 0)))
 
@@ -154,6 +154,7 @@ class BackupTest {
         }
         broken("America/New_York", "Nowhere/Town")
         broken("\"NIGHT\"", "\"SIESTA\"")
+        broken("2030-01-20", "2030-01-99")
         listOf("-30", "9000", "9000000000000000000").forEach { broken("\"marginMinutes\": 35", "\"marginMinutes\": $it") }
         broken("1970-01-01T00:15:00.123Z", "not a time")
         broken("\"id\": \"b\"", "\"id\": \"a\"")

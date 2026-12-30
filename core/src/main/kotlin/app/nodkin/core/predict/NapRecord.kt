@@ -5,6 +5,7 @@ import app.nodkin.core.sleep.SleepType
 import app.nodkin.core.sleep.morningWakeUp
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 /** An estimate as it was shown at the time, or as it would have been. */
 data class ShownEstimate(
@@ -12,6 +13,8 @@ data class ShownEstimate(
     val ageOnlyAt: Instant?,
     /** How far either side of [napAt] the range went. */
     val margin: Duration,
+    /** The date of the morning wake-up that [margin] was settled at, or null if none was known. */
+    val morning: LocalDate? = null,
 )
 
 /** The estimate made at one waking, against when the next sleep really began. */
@@ -67,26 +70,33 @@ class NapRecord(
      * editing or importing older sleeps changes it before the next morning.
      */
     fun marginAt(woke: Instant): Duration {
-        val morning = morningBefore(woke) ?: return config.margin
+        val up = morningBefore(woke) ?: return config.margin
+        val morning = up.end!!
+        // One from before the night was logged, or labelled as a night, belongs to an earlier morning.
         val today = sleeps.filter { sleep -> sleep.end?.let { it in morning..woke } ?: false }.sortedBy { it.end }
-        today.firstNotNullOfOrNull { shown[it.id] }?.let { return it.margin }
+        today.firstNotNullOfOrNull { sleep -> shown[sleep.id]?.takeIf { it.morning == up.wokeOn } }?.let { return it.margin }
         val oldest = morning.minus(config.history)
         val misses = scores.filter { it.period.woke >= oldest && it.period.next.start <= morning }.map { it.miss }
         return marginFor(misses, config)
     }
 
+    /** The date of the morning wake-up that the range after waking at [woke] was settled at. */
+    fun morningOf(woke: Instant): LocalDate? = morningBefore(woke)?.wokeOn
+
+    private val Sleep.wokeOn: LocalDate? get() = end?.atZone(endZone ?: startZone)?.toLocalDate()
+
     /** Whether the next sleep began in the range that was shown, or would have been. */
     fun inRange(score: Score): Boolean = score.miss <= (score.margin ?: marginAt(score.period.woke)).toMinutes()
 
     /** Each morning is judged where the baby woke, so travelling can't turn 6:30 AM into 5:30 AM. */
-    private fun morningBefore(woke: Instant): Instant? {
+    private fun morningBefore(woke: Instant): Sleep? {
         val oldest = woke.minus(config.history)
         return sleeps.filter { sleep -> sleep.end?.let { it in oldest..woke } ?: false }.sortedByDescending { it.end }.firstOrNull { sleep ->
             val local = sleep.end!!.atZone(sleep.endZone ?: sleep.startZone)
             // The first check is only for speed.
             (sleep.upForDay || (sleep.type == SleepType.NIGHT && local.toLocalTime() >= SleepType.NIGHT_ENDS)) &&
                 morningWakeUp(sleeps, local.toLocalDate(), local.zone) == sleep.end
-        }?.end
+        }
     }
 
     /** Leaves out nights and gaps in logging, by the same rule the prediction learns from. */
