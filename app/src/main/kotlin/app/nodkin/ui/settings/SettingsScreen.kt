@@ -44,6 +44,7 @@ import app.nodkin.ui.backup.DataSection
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 import java.time.Duration
+import java.time.LocalTime
 
 private const val SAFE_SLEEP_GUIDE =
     "https://www.healthychildren.org/English/ages-stages/baby/sleep/Pages/a-Parents-Guide-to-Safe-Sleep.aspx"
@@ -56,6 +57,7 @@ fun SettingsScreen(
     onEditBaby: () -> Unit,
     onClockFormat: (ClockFormat) -> Unit,
     onManualWindow: (Int?) -> Unit,
+    onBedtime: (LocalTime?) -> Unit,
     onAlerts: (AlertSettings) -> Unit,
     onFeeds: (FeedSettings) -> Unit,
     onImport: () -> Unit,
@@ -65,6 +67,8 @@ fun SettingsScreen(
     val browser = LocalUriHandler.current
     val words = LocalTimeText.current
     var choosingWindow by rememberSaveable { mutableStateOf(false) }
+    var choosingBedtime by rememberSaveable { mutableStateOf(false) }
+    val learned = state.prediction?.recentBedtime
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -86,6 +90,12 @@ fun SettingsScreen(
             SectionTitle(stringResource(R.string.prediction))
             val window = state.manualWindow?.let { words.length(Duration.ofMinutes(it.toLong())) }
             SettingRow(stringResource(R.string.wake_window), window ?: stringResource(R.string.automatic)) { choosingWindow = true }
+            val bedtime = state.baby?.usualBedtime
+            val recent = if (learned == null) stringResource(R.string.bedtime_unknown) else stringResource(R.string.recent_bedtimes, words.time(learned))
+            SettingRow(
+                stringResource(R.string.usual_bedtime_title),
+                bedtime?.let(words::time) ?: (stringResource(R.string.automatic) + "\n" + recent),
+            ) { choosingBedtime = true }
             HorizontalDivider(color = NodkinColors.Line)
         }
         Choices(
@@ -109,6 +119,17 @@ fun SettingsScreen(
                 onManualWindow(it)
             },
             onDismiss = { choosingWindow = false },
+        )
+    }
+    if (choosingBedtime) {
+        BedtimeDialog(
+            current = state.baby?.usualBedtime,
+            learned = learned,
+            onSave = {
+                choosingBedtime = false
+                onBedtime(it)
+            },
+            onDismiss = { choosingBedtime = false },
         )
     }
 }

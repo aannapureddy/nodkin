@@ -38,7 +38,8 @@ sealed interface Outlook {
     /** Woke at night. No estimate until the parent says the baby is [up for the day][Sleep.upForDay]. */
     data class NightWaking(val after: Sleep) : Outlook
 
-    data class Bedtime(val woke: Instant, val at: Instant) : Outlook
+    /** Bedtime comes next, not another nap. */
+    data class Bedtime(val after: Sleep, val woke: Instant, val estimate: BedtimeEstimate) : Outlook
 
     data class Nap(
         /** The sleep the baby woke from. */
@@ -79,7 +80,36 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
         val sorted = sleeps.sortedBy { it.start }
         val last = sorted.lastOrNull() ?: return Outlook.NothingLogged
         val woke = last.end ?: return Outlook.Asleep
-        return after(last, woke, periods(sorted))
+        return after(last, woke, periods(sorted), Evenings(sorted))
+    }
+
+    /**
+     * Tonight's bedtime after the latest of [sleeps], or null when there is nothing to go by or the
+     * night has begun. Until bedtime comes next, and while the baby naps, it is the usual one.
+     */
+    fun bedtime(sleeps: List<Sleep>): BedtimeEstimate? {
+        val sorted = sleeps.sortedBy { it.start }
+        val last = sorted.lastOrNull() ?: return null
+        val evenings = Evenings(sorted)
+        return when (val outlook = outlook(sorted)) {
+            is Outlook.Bedtime -> outlook.estimate
+            is Outlook.Nap -> usualBedtime(Evenings.of(outlook.woke, last.endZone ?: last.startZone, last), last.endZone ?: last.startZone, evenings)
+            Outlook.Asleep -> {
+                val start = last.start.atZone(last.startZone)
+                val evening = Evenings.of(last.start, last.startZone)
+                val tonight = usualBedtime(evening, last.startZone, evenings)
+                val stillNight = last.typeForEstimates == SleepType.NIGHT && start.toLocalTime() < LocalTime.NOON
+                tonight?.takeIf { baby.months(start.toLocalDate()) >= WakeWindows.FIRST_MONTH && !stillNight && last.start < it.at.minus(config.bedtimeMargin) && !evenings.nightBegan(last, evening, it.at) }
+            }
+            else -> null
+        }
+    }
+
+    /** The bedtime of recent nights, whether or not the parent has set one. */
+    fun recentBedtime(sleeps: List<Sleep>): LocalTime? {
+        val last = sleeps.maxByOrNull { it.start } ?: return null
+        val evening = last.end?.let { Evenings.of(it, last.endZone ?: last.startZone, last) } ?: Evenings.of(last.start, last.startZone)
+        return Evenings(sleeps).usual(evening)
     }
 
     /** All awake periods between finished sleeps, oldest first. */
@@ -88,12 +118,21 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
             sleep.end?.let { AwakePeriod(sleep, it, next) }
         }
 
-    /** The outlook after waking from [last] at [woke], using only [history] from before then. */
-    fun after(last: Sleep, woke: Instant, history: List<AwakePeriod>): Outlook {
+    /**
+     * The outlook after waking from [last] at [woke], using only [history] from before then. Without a
+     * bedtime of the parent's own, [evenings] say when it usually is.
+     */
+    fun after(last: Sleep, woke: Instant, history: List<AwakePeriod>, evenings: Evenings = Evenings(emptyList())): Outlook {
         val zone = last.endZone ?: last.startZone
         val date = woke.atZone(zone).toLocalDate()
         if (baby.months(date) < WakeWindows.FIRST_MONTH) return Outlook.TooYoung
-        if (!isDaytime(last, woke)) return Outlook.NightWaking(last)
+        val evening = Evenings.of(woke, zone, last)
+        val bedtime = usualBedtime(evening, zone, evenings)
+        val daytime = isDaytime(last, woke)
+        // From the evening on, there is only something to say while bedtime is still ahead.
+        val time = woke.atZone(zone).toLocalTime()
+        if (!daytime && (bedtime == null || (time >= Evenings.ENDS && time < config.dayStarts))) return Outlook.NightWaking(last)
+        if (bedtime != null && !last.upForDay && evenings.nightBegan(last, evening, bedtime.at)) return Outlook.NightWaking(last)
         val typical = WakeWindows.on(date, baby)
         val manual = config.manualWindow
         val nap = when {
@@ -101,11 +140,11 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
                 last, woke, manual, config.margin, typical?.let { Duration.ofMinutes(roundHalfUp(it.start)) },
                 Basis(periods = 0, medianMinutes = null, afterShortNap = false, manual = true),
             )
-            typical != null -> calculate(last, woke, history, typical)
-            else -> return Outlook.NeedsManualWindow
+            typical != null -> calculate(last, woke, history, typical, daytime)
+            else -> return if (daytime) Outlook.NeedsManualWindow else Outlook.NightWaking(last)
         }
-        val bedtime = baby.usualBedtime?.let { bedtime(it, woke, zone) }
-        return if (bedtime != null && nap.at >= bedtime.minus(config.bedtimeMargin)) Outlook.Bedtime(woke, bedtime) else nap
+        if (bedtime == null || nap.at < bedtime.at.minus(config.bedtimeMargin)) return nap
+        return Outlook.Bedtime(last, woke, bedtime.copy(at = nap.at.coerceIn(bedtime.from, bedtime.to)))
     }
 
     /** Whether [period] is one to learn from, for a baby whose [longest] usual window is this many minutes. */
@@ -114,9 +153,10 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
             period.length >= config.shortestPeriod &&
             period.length.toMinutes() <= longest.toDouble() * config.longestPeriodFactor
 
-    private fun calculate(last: Sleep, woke: Instant, history: List<AwakePeriod>, typical: WindowOnDate): Outlook.Nap {
+    private fun calculate(last: Sleep, woke: Instant, history: List<AwakePeriod>, typical: WindowOnDate, daytime: Boolean): Outlook.Nap {
         val oldest = woke.minus(config.history)
-        val position = if (last.typeForEstimates == SleepType.NIGHT) Position.BEFORE_FIRST_NAP else Position.BETWEEN_NAPS
+        // A short sleep in the evening is a nap here, though the clock calls it night.
+        val position = if (last.typeForEstimates == SleepType.NIGHT && daytime) Position.BEFORE_FIRST_NAP else Position.BETWEEN_NAPS
         val lengths = history
             .filter { it.woke >= oldest && it.woke < woke && counts(it, typical.longest) }
             .filter { baby.usualBedtime == null || positionOf(it) == position }
@@ -149,11 +189,17 @@ class Predictor(private val baby: BabyFacts, private val config: PredictionConfi
         else -> Position.BETWEEN_NAPS
     }
 
-    private fun bedtime(time: LocalTime, woke: Instant, zone: ZoneId): Instant {
-        val date = woke.atZone(zone).toLocalDate()
+    /** The parent's own bedtime, or the learned one, on [evening]. */
+    internal fun usualBedtime(evening: LocalDate, zone: ZoneId, evenings: Evenings): BedtimeEstimate? {
+        val time = baby.usualBedtime ?: evenings.usual(evening) ?: return null
         // A bedtime such as 12:30 AM belongs to the night after this day.
-        return (if (time < LocalTime.NOON) date.plusDays(1) else date).atTime(time).atZone(zone).toInstant()
+        val at = (if (time < LocalTime.NOON) evening.plusDays(1) else evening).atTime(time).atZone(zone).toInstant()
+        return BedtimeEstimate(at, isSet = baby.usualBedtime != null)
     }
+
+    /** The evening ahead after waking from [last]. The parent's "Up for the day" begins a new day at any hour. */
+    private fun Evenings.Companion.of(woke: Instant, zone: ZoneId, last: Sleep): LocalDate =
+        if (last.upForDay) woke.atZone(zone).toLocalDate() else of(woke, zone)
 
     companion object {
         fun median(values: List<Long>): Double? {

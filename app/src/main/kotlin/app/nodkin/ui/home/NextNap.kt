@@ -31,6 +31,7 @@ import app.nodkin.core.alert.AlertPlan
 import app.nodkin.core.alert.AlertPlanner
 import app.nodkin.core.alert.AlertSettings
 import app.nodkin.core.predict.Basis
+import app.nodkin.core.predict.BedtimeEstimate
 import app.nodkin.core.predict.Outlook
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.clockLength
@@ -47,7 +48,7 @@ private val NapTime = NodkinText.Title.copy(fontSize = 26.sp, lineHeight = 32.sp
 
 /** What comes next while the baby is awake, or why there is no estimate. */
 @Composable
-fun NextNap(outlook: Outlook, alerts: AlertSettings, now: Instant, onUpForDay: (Sleep) -> Unit, onSetWindow: () -> Unit) {
+fun NextNap(outlook: Outlook, bedtime: BedtimeEstimate?, alerts: AlertSettings, now: Instant, onUpForDay: (Sleep) -> Unit, onSetWindow: () -> Unit) {
     val words = LocalTimeText.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (outlook) {
@@ -64,14 +65,13 @@ fun NextNap(outlook: Outlook, alerts: AlertSettings, now: Instant, onUpForDay: (
                         AlertTime(outlook, alerts, now)
                     }
                 }
+                bedtime?.let { BedtimeLine(it, now) }
                 Reason(outlook.basis)
             }
-            is Outlook.Bedtime -> {
-                Column {
-                    Text(stringResource(R.string.bedtime_next), style = NodkinText.Small, color = NodkinColors.Quiet)
-                    Text(stringResource(R.string.around, words.time(outlook.at)), style = NodkinText.Title, color = NodkinColors.Sleep)
-                }
-                Quiet(stringResource(R.string.cues_first))
+            is Outlook.Bedtime -> if (!outlook.estimate.isOver(now)) {
+                Text(bedtimeText(outlook.estimate, now), style = NapTime, color = NodkinColors.Sleep)
+                val why = if (outlook.estimate.isSet) R.string.based_on_set_bedtime else R.string.based_on_recent_bedtimes
+                Quiet(stringResource(why) + " " + stringResource(R.string.cues_first))
             }
             is Outlook.NightWaking -> {
                 Quiet(stringResource(R.string.no_estimate_at_night))
@@ -86,6 +86,15 @@ fun NextNap(outlook: Outlook, alerts: AlertSettings, now: Instant, onUpForDay: (
         }
     }
 }
+
+/** "Bedtime 9:30 to 10:30 PM", until that has passed. */
+@Composable
+private fun bedtimeText(bedtime: BedtimeEstimate, now: Instant): String =
+    if (now > bedtime.to) stringResource(R.string.bedtime_now) else stringResource(R.string.bedtime_range, LocalTimeText.current.range(bedtime.from, bedtime.to))
+
+/** Tonight's bedtime, under what comes before it. */
+@Composable
+fun BedtimeLine(bedtime: BedtimeEstimate, now: Instant) = Text(bedtimeText(bedtime, now), color = NodkinColors.Sleep)
 
 /** When the alert will come, if one is still due. */
 @Composable

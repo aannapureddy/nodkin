@@ -145,7 +145,9 @@ class PredictorTest {
     fun `an estimate within 90 minutes of bedtime becomes bedtime`() {
         val baby = sixMonths.copy(usualBedtime = LocalTime.of(19, 0))
         // 15:00 + 150 minutes = 17:30, exactly 90 minutes before bedtime.
-        assertEquals(Outlook.Bedtime(at("15:00"), at("19:00")), Predictor(baby).outlook(listOf(napUntil("15:00"))))
+        // It would be ready at 17:30, and the estimate stays within 30 minutes of 19:00.
+        val nap = napUntil("15:00")
+        assertEquals(Outlook.Bedtime(nap, at("15:00"), BedtimeEstimate(at("18:30"), isSet = true)), Predictor(baby).outlook(listOf(nap)))
         assertEquals(at("17:29"), nap(baby, listOf(napUntil("14:59"))).at)
         assertEquals(at("17:30"), nap(sixMonths, listOf(napUntil("15:00"))).at)
     }

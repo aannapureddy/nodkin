@@ -134,7 +134,7 @@ class WhatSheLikesTest {
             compose.onNodeWithText("Settings").performClick()
             wait("Testbaby")
             compose.onNodeWithText("Testbaby", substring = true).performClick()
-            wait("Usual bedtime")
+            wait("Usual bedtime (optional)")
         }
         fun save() {
             compose.onNodeWithText("Save").performClick()
@@ -151,7 +151,8 @@ class WhatSheLikesTest {
             compose.onNode(bedtime).performScrollTo().performClick()
             compose.onNodeWithText("OK").performClick()
             save()
-            wait("7:30")
+            wait("Based on your set bedtime and the last wake-up.")
+            assertTrue(shows("Bedtime "))
             assertTrue(!shows("likely"))
             until("the alert to go") { app.napAlerts.store.due == null }
 
@@ -160,13 +161,22 @@ class WhatSheLikesTest {
             compose.onNodeWithContentDescription("8 o'clock").performClick()
             compose.onNodeWithText("OK").performClick()
             save()
-            wait("8:30")
+            // Awake since 6:15 PM, so ready before 8 PM. The estimate stays within 30 minutes of 8:30.
+            wait("Bedtime 7:30 to 8:30")
 
             openBaby()
             compose.onNodeWithText("Clear").performScrollTo().performClick()
             save()
             wait("likely")
             until("the alert to come back") { app.napAlerts.store.due != null }
+
+            compose.onNodeWithText("Settings").performClick()
+            wait("Automatic\nLog 3 nights to see a bedtime estimate.")
+            compose.onNode(hasText("Usual bedtime") and hasClickAction()).performScrollTo().performClick()
+            compose.onNodeWithText("My own").performClick()
+            compose.onNodeWithText("Save").performClick()
+            compose.onNodeWithText("Home").performClick()
+            wait("Based on your set bedtime")
         }
     }
 

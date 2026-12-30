@@ -17,6 +17,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.14.0 | Night wakings: shown, added, changed and removed | Done |
 | 0.15.0 | Estimates move gradually into the next age over two weeks | Done |
 | 0.15.1 | "Still asleep?" waits 14 hours for anything labeled night. Home leads with the side that ended last | Done |
+| 0.16.0 | Tonight's likely bedtime, learned from recent nights or set by the parent | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## How calendar days work
@@ -35,6 +36,15 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - Estimates and alerts keep to 8 PM. When bedtime makes a label differ from that, the sleep also stores what the clock alone says (`clockType`), and `typeForEstimates` uses it. If the parent picks a label, estimates use the pick, as they always have.
 - What is hidden in the calendar is kept in memory only, so everything shows again after the app is closed.
 - Reports keep to midnight, so a day's night sleep there comes from two nights. The calendar adds up one whole night.
+
+## Tonight's bedtime
+
+- `Evenings` finds each night's bedtime: sleeps less than 20 minutes apart are joined, and the first one that starts from 6 PM to 2:59 AM with 2 hours asleep is the night. The usual bedtime is the median of the 14 days before, from 3 nights on. A bedtime the parent sets always wins.
+- If the baby would be ready to sleep more than 90 minutes before the usual bedtime, a nap comes next and the estimate stays at the usual bedtime. Otherwise bedtime comes next, when the baby would be ready, within 30 minutes of the usual one.
+- The estimate is hidden once a sleep starts within 90 minutes of the usual bedtime or later, and comes back if that sleep is under an hour. It is hidden too after two hours asleep since 6 PM, even if that runs on from a late nap. From 3 AM on there is none until the morning.
+- Four hours after the estimate it disappears, so a night that wasn't logged doesn't leave "any time now" on screen the next morning. From 6 AM the day's plan starts again and stops before the next bedtime, which isn't drawn until a sleep is logged.
+- The learned bedtime never labels a sleep, and doesn't group the awake periods that nap estimates learn from. Only one the parent set does.
+- Wake-ups that bedtime follows aren't scored in the nap record.
 
 ## Growing into the next age
 

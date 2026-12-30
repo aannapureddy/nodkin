@@ -3,6 +3,7 @@ package app.nodkin.core.huckleberry
 import app.nodkin.core.feed.FeedKind
 import app.nodkin.core.feed.VolumeUnit
 import app.nodkin.core.predict.BabyFacts
+import app.nodkin.core.predict.Evenings
 import app.nodkin.core.predict.Outlook
 import app.nodkin.core.predict.Predictor
 import app.nodkin.core.predict.WakeWindows
@@ -123,15 +124,27 @@ class PrivateExportTest {
         assertEquals(time("predict.alert"), nap.at.minus(Duration.ofMinutes(15)))
     }
 
+    /** Since 0.16.0, Reports leaves out the wake-ups that bedtime followed. Together they are all of the replay. */
     @Test
-    fun `Reports agrees with the replay`() {
+    fun `Reports agrees with the replay, apart from wake-ups before bedtime`() {
         val last = time("last.end").atZone(zone).toLocalDate()
         val days = ChronoUnit.DAYS.between(LocalDate.parse(text("replay.from")), last).toInt() + 1
         val report = Reports(baby).report(preview.sleeps, emptyMap(), last, days, zone, time("last.end"))
         val accuracy = checkNotNull(report.accuracy)
-        assertEquals(number("replay.cases"), accuracy.sleeps)
-        assertEquals(text("replay.median").toDouble(), accuracy.medianError, 0.0)
-        assertEquals(text("replay.ageOnlyMedian").toDouble(), accuracy.ageOnlyMedianError)
+        val predictor = Predictor(baby)
+        val periods = predictor.periods(preview.sleeps)
+        val from = LocalDate.parse(text("replay.from")).atStartOfDay(zone).toInstant()
+        val replayed = periods.filter { period ->
+            val typical = WakeWindows.forMonths(baby.months(period.woke.atZone(zone).toLocalDate()))
+            period.woke >= from && typical != null && predictor.counts(period, typical.longest.toLong())
+        }
+        assertEquals(number("replay.cases"), replayed.size)
+        val evenings = Evenings(preview.sleeps)
+        val (bedtimes, naps) = replayed.partition { predictor.after(it.after, it.woke, periods.filter { other -> other.woke < it.woke }, evenings) is Outlook.Bedtime }
+        assertTrue(bedtimes.isNotEmpty())
+        assertEquals(naps.size, accuracy.sleeps)
+        val errors = naps.map { abs((predictor.after(it.after, it.woke, periods) as Outlook.Nap).window.minus(it.length).toMinutes()) }
+        assertEquals(Predictor.median(errors)!!, accuracy.medianError, 0.0)
     }
 
     @Test

@@ -14,19 +14,29 @@ class DayPlanner(private val baby: BabyFacts, private val config: PredictionConf
     fun restOfDay(sleeps: List<Sleep>, now: Instant): List<PlannedNap> {
         val predictor = Predictor(baby, config)
         val history = predictor.periods(sleeps)
+        val evenings = Evenings(sleeps)
+        val outlook = predictor.outlook(sleeps)
+        val zone = sleeps.maxByOrNull { it.start }?.let { it.endZone ?: it.startZone } ?: return emptyList()
+        val shown = predictor.bedtime(sleeps)
+        // After a night that wasn't logged, the bedtime to stop at is the next one.
+        val missed = shown?.isOver(now) == true
+        val bedtime = if (missed) predictor.usualBedtime(Evenings.of(now, zone), zone, evenings)?.at else shown?.at
+        // Until the morning there is nothing to plan.
+        if (missed && now.atZone(zone).toLocalTime() < config.dayStarts) return emptyList()
         val length = usualLength(sleeps, now)
         val planned = mutableListOf<PlannedNap>()
-        var outlook = predictor.outlook(sleeps)
-        while (outlook is Outlook.Nap && planned.size < MOST_NAPS) {
+        var next = if (outlook is Outlook.Bedtime && missed) now else (outlook as? Outlook.Nap)?.at
+        while (next != null && planned.size < MOST_NAPS) {
             // A nap that is overdue could start any time now.
-            val at = maxOf(outlook.at, now)
-            val zone = outlook.after.endZone ?: outlook.after.startZone
+            val at = maxOf(next, now)
             val local = at.atZone(zone)
-            if (local.toLocalDate() != now.atZone(zone).toLocalDate() || local.toLocalTime() >= config.dayEnds) break
+            // Bedtime ends the plan. Without one, the evening does.
+            val over = if (bedtime != null) at >= bedtime.minus(config.bedtimeMargin) else local.toLocalDate() != now.atZone(zone).toLocalDate() || local.toLocalTime() >= config.dayEnds
+            if (over) break
             planned += PlannedNap(at, length)
             val woke = at.plus(length)
             val nap = Sleep("planned-${planned.size}", at, zone, woke, zone, SleepType.NAP)
-            outlook = predictor.after(nap, woke, history)
+            next = (predictor.after(nap, woke, history, evenings) as? Outlook.Nap)?.at
         }
         return planned
     }

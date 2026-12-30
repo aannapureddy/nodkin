@@ -474,6 +474,7 @@ private fun Screens(
                         onEditBaby = { stack.add(EditBaby) },
                         onClockFormat = model::setClockFormat,
                         onManualWindow = model::setManualWindow,
+                        onBedtime = { time -> state.baby?.let { model.saveBaby(it.copy(usualBedtime = time)) } },
                         onAlerts = model::setAlerts,
                         onFeeds = feeds::setSettings,
                         onImport = { pickExport.launch(PickExport.AnyFile) },

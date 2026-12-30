@@ -1,6 +1,7 @@
 package app.nodkin.data
 
 import androidx.room.withTransaction
+import app.nodkin.core.predict.BedtimeEstimate
 import app.nodkin.core.predict.DayPlanner
 import app.nodkin.core.predict.NapRecord
 import app.nodkin.core.predict.Outlook
@@ -14,6 +15,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -24,7 +26,7 @@ val ManualWindowMinutes = 30..600
 /** How far either side of an estimate its range can go. */
 val ShownMarginMinutes = PredictionConfig().run { margin.toMinutes()..widestMargin.toMinutes() }
 
-/** The next nap, and what it was worked out from. */
+/** The next nap and tonight's bedtime, and what they were worked out from. */
 data class Prediction(
     val outlook: Outlook,
     private val baby: Baby,
@@ -33,6 +35,17 @@ data class Prediction(
     /** The date of the morning wake-up that the range was settled at. */
     val morning: LocalDate? = null,
 ) {
+    private val predictor = Predictor(baby.facts(), config)
+
+    /** When tonight's sleep is likely to begin, or null when there is nothing to go by or it has begun. */
+    val bedtime: BedtimeEstimate? = predictor.bedtime(sleeps)
+
+    /** The same, for the screen: gone once a sleep has run past it, which may well be the night, or once the night is over. */
+    fun bedtime(now: Instant): BedtimeEstimate? = bedtime?.takeUnless { it.isOver(now) || (outlook == Outlook.Asleep && now > it.to) }
+
+    /** The bedtime of recent nights, whether or not the parent has set one. */
+    val recentBedtime: LocalTime? = predictor.recentBedtime(sleeps)
+
     fun restOfDay(now: Instant): List<PlannedNap> = DayPlanner(baby.facts(), config).restOfDay(sleeps, now)
 }
 

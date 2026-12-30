@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.nodkin.R
 import app.nodkin.core.feed.Feed
+import app.nodkin.core.predict.BedtimeEstimate
 import app.nodkin.core.predict.PlannedNap
 import app.nodkin.core.sleep.Day
 import app.nodkin.core.sleep.DayPage
@@ -138,7 +139,8 @@ fun DayView(
             ) {
                 Hours(day)
                 day.gaps(parts, now).filter { gap -> wakings.none { it.from < gap.to && it.to > gap.from } }.forEach { gap -> GapArea(day, gap, end, onAdd) }
-                planned.forEach { PlannedBlock(day, it, end) }
+                planned.forEach { PlannedNapBlock(day, it, end) }
+                if (isToday && filter.nights) prediction?.bedtime(now)?.let { PlannedBedtime(day, it, minute, end) }
                 // Before the current time, which covers it when they are close.
                 day.midnight?.let { NewDate(day, it) }
                 // Behind the sleeps, so it never crosses the text of one that is running.
@@ -400,15 +402,30 @@ private fun clearOfMidnight(day: DayPage, part: DayPart, height: Dp, lineHeight:
 
 /** A nap that may come later. Dashed, because it is only an estimate. */
 @Composable
-private fun PlannedBlock(day: DayPage, nap: PlannedNap, end: Dp) {
+private fun PlannedNapBlock(day: DayPage, nap: PlannedNap, end: Dp) {
     val words = LocalTimeText.current
+    val text = if (end > 0.dp) stringResource(R.string.likely, words.shortTime(nap.at)) else stringResource(R.string.likely_around, words.time(nap.at))
+    PlannedBlock(day, nap.at, nap.length, text, end)
+}
+
+/** Where the day's plan ends. Like an overdue nap, a bedtime that has passed could be any time now. */
+@Composable
+private fun PlannedBedtime(day: DayPage, bedtime: BedtimeEstimate, now: Instant, end: Dp) {
+    val words = LocalTimeText.current
+    val spoken = if (now > bedtime.to) stringResource(R.string.bedtime_now) else stringResource(R.string.bedtime_around, words.time(bedtime.at))
+    val text = if (end > 0.dp && now <= bedtime.to) stringResource(R.string.bedtime_range, words.shortTime(bedtime.at)) else spoken
+    PlannedBlock(day, maxOf(bedtime.at, now), Duration.ZERO, text, end, spoken)
+}
+
+@Composable
+private fun PlannedBlock(day: DayPage, at: Instant, length: Duration, text: String, end: Dp, spoken: String = text) {
     val dash = with(LocalDensity.current) { PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())) }
     Box(
         Modifier
-            .offset(y = heightOf(Duration.between(day.start, nap.at)))
+            .offset(y = heightOf(Duration.between(day.start, at)))
             .padding(start = LabelWidth, end = end)
             .fillMaxWidth()
-            .height(heightOf(nap.length).coerceAtLeast(ReadableHeight))
+            .height(heightOf(length).coerceAtLeast(ReadableHeight))
             .background(NodkinColors.Ground, RoundedCornerShape(10.dp))
             .drawBehind {
                 val stroke = 2.dp.toPx()
@@ -423,8 +440,7 @@ private fun PlannedBlock(day: DayPage, nap: PlannedNap, end: Dp) {
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        val text = if (end > 0.dp) stringResource(R.string.likely, words.shortTime(nap.at)) else stringResource(R.string.likely_around, words.time(nap.at))
-        Text(text, style = NodkinText.Small, color = NodkinColors.Sleep, maxLines = 1)
+        Text(text, Modifier.semantics { contentDescription = spoken }, style = NodkinText.Small, color = NodkinColors.Sleep, maxLines = 1)
     }
 }
 

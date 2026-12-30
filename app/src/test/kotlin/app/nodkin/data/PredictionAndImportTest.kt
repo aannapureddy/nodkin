@@ -263,8 +263,9 @@ class PredictionAndImportTest {
                 assertEquals("the same all day", ranges.last(), (predictions.update()?.outlook as? Outlook.Nap)?.margin?.toMinutes() ?: ranges.last())
             }
         }
-        assertEquals("five scores a day, so 20 after four days", List(4) { 15L }, ranges.take(4))
-        assertTrue("$ranges", ranges.drop(4).all { it > 15 })
+        // Five scores a day at first. From the fourth evening three bedtimes are known, so the last wake-up isn't scored: 5 + 5 + 5 + 4.
+        assertEquals("19 scores after four days, 23 after five", List(5) { 15L }, ranges.take(5))
+        assertTrue("$ranges", ranges.drop(5).all { it > 15 })
     }
 
     @Test
