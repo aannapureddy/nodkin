@@ -89,6 +89,23 @@
     <string name="nothing_that_day">Nothing logged. Tap a time to add a sleep.</string>
     <string name="no_naps">No naps</string>
     <string name="night_total">Night, %1$s asleep</string>
+    <plurals name="night_total_wakings">
+        <item quantity="one">Night, %1$s asleep, %2$d waking, %3$s awake</item>
+        <item quantity="other">Night, %1$s asleep, %2$d wakings, %3$s awake</item>
+    </plurals>
+    <string name="awake_for">Awake %1$s</string>
+    <string name="waking_spoken">Awake %1$s, %2$s. Edit or remove.</string>
+    <string name="add_waking">Add a waking</string>
+    <string name="dont_add_waking">Don\'t add a waking</string>
+    <string name="edit_waking">Edit waking</string>
+    <string name="remove_waking">Remove waking</string>
+    <string name="waking_removed">Waking removed</string>
+    <string name="night_changed">That night has changed since. Nothing was changed now.</string>
+    <string name="awake_from">Awake from</string>
+    <string name="asleep_again">Asleep again</string>
+    <string name="waking_outside">Pick times inside this sleep, less than 6 hours apart.</string>
+    <string name="night_by_night">Night by night</string>
+    <string name="nights_whole_note">Each night is counted whole, under the day it began. The bars split it at midnight.</string>
     <string name="no_night">No night sleep</string>
     <string name="no_night_yet">No night sleep yet</string>
     <string name="filter_naps">Naps</string>

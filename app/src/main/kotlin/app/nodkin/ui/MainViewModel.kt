@@ -7,10 +7,14 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.nodkin.core.alert.AlertSettings
+import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
+import app.nodkin.core.sleep.Waking
 import app.nodkin.data.Baby
 import app.nodkin.data.ClockFormat
 import app.nodkin.data.Prediction
+import app.nodkin.data.MoveResult
+import app.nodkin.data.RemovedWaking
 import app.nodkin.data.SaveResult
 import app.nodkin.data.toEntity
 import app.nodkin.data.toModel
@@ -85,6 +89,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ) { state, feeds ->
         state.copy(feeds = feeds)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun moveWaking(waking: Waking, to: Gap, onResult: (MoveResult) -> Unit) {
+        viewModelScope.launch { onResult(nodkin.sleeps.moveWaking(waking, to.from, to.to)) }
+    }
+
+    /** Answers with what Undo needs, or null if the night has changed since it was shown. */
+    fun removeWaking(waking: Waking, onResult: (RemovedWaking?) -> Unit) {
+        viewModelScope.launch { onResult(nodkin.sleeps.removeWaking(waking)) }
+    }
+
+    suspend fun putBackWaking(removed: RemovedWaking): Boolean = nodkin.sleeps.putBackWaking(removed)
 
     fun saveBaby(baby: Baby) {
         viewModelScope.launch {

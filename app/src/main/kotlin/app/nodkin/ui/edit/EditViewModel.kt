@@ -10,6 +10,7 @@ import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepProblem
 import app.nodkin.core.sleep.SleepType
+import app.nodkin.core.sleep.Wakings
 import app.nodkin.data.SaveResult
 import app.nodkin.nodkin
 import java.time.Duration
@@ -30,6 +31,16 @@ class EditViewModel(app: Application) : AndroidViewModel(app) {
     var problem by mutableStateOf<SleepProblem?>(null)
         private set
 
+    /** A waking being added to a saved night sleep. */
+    var waking by mutableStateOf<Gap?>(null)
+        private set
+    var wakingOutside by mutableStateOf(false)
+        private set
+
+    /** Only for a sleep that is saved and over. */
+    var isFinished by mutableStateOf(false)
+        private set
+
     fun load(id: String?, offered: Gap?, onMissing: () -> Unit) {
         if (draft != null) return
         viewModelScope.launch {
@@ -48,6 +59,7 @@ class EditViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 val sleep = sleeps.byId(id)
                 typeChosen = true
+                isFinished = sleep?.isRunning == false
                 // A running sleep opened here is being given its wake time.
                 draft = if (sleep != null && sleep.isRunning) {
                     sleep.copy(end = Instant.now().truncatedTo(ChronoUnit.MINUTES), endZone = ZoneId.systemDefault())
@@ -78,12 +90,24 @@ class EditViewModel(app: Application) : AndroidViewModel(app) {
     fun setType(type: SleepType) {
         typeChosen = true
         draft?.let { change(it.chosen(type)) }
+        if (type == SleepType.NAP) changeWaking(null)
+    }
+
+    fun offerWaking() {
+        draft?.let { sleep -> changeWaking(sleep.end?.let { Wakings.suggest(sleep.start, it) }) }
+    }
+
+    fun changeWaking(to: Gap?) {
+        waking = to
+        wakingOutside = false
     }
 
     fun save(onSaved: () -> Unit) {
         val sleep = draft ?: return
         viewModelScope.launch {
-            when (val result = sleeps.save(sleep)) {
+            val added = waking
+            when (val result = if (added == null) sleeps.save(sleep) else sleeps.addWaking(sleep, added.from, added.to)) {
+                null -> wakingOutside = true
                 is SaveResult.Saved -> onSaved()
                 is SaveResult.Rejected -> problem = result.problem
             }

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.nodkin.R
 import app.nodkin.core.feed.Feed
@@ -62,8 +63,11 @@ import app.nodkin.core.sleep.DayPart
 import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
+import app.nodkin.core.sleep.Waking
+import app.nodkin.core.sleep.Wakings
 import app.nodkin.data.Prediction
 import app.nodkin.ui.LocalTimeText
+import app.nodkin.ui.night.nightSummary
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 import java.time.Duration
@@ -74,6 +78,10 @@ import kotlin.math.abs
 internal val HourHeight = 72.dp
 private val LabelWidth = 68.dp
 private val ReadableHeight = 26.dp
+private val TappableHeight = 40.dp
+
+/** About 10 minutes. Anything shorter has no room for text, but can still be tapped. */
+private val LowestLabel = 12.dp
 
 internal fun heightOf(length: Duration): Dp = HourHeight * (length.toMillis() / 3_600_000f)
 
@@ -93,10 +101,12 @@ fun DayView(
     filter: CalendarFilter = CalendarFilter(),
     /** Off when space is short. The buttons above already say which color is which. */
     headings: Boolean = true,
+    onOpenWaking: (Waking) -> Unit = {},
     beside: @Composable RowScope.() -> Unit = {},
 ) {
     val words = LocalTimeText.current
     val parts = day.parts(sleeps, now)
+    val wakings = if (filter.nights) Wakings.among(sleeps).filter { it.from < day.end && it.to > day.start } else emptyList()
     val minute = now.truncatedTo(ChronoUnit.MINUTES)
     val planned = remember(prediction, minute, isToday, filter.naps) { if (isToday && filter.naps) prediction?.restOfDay(minute).orEmpty() else emptyList() }
 
@@ -127,7 +137,7 @@ fun DayView(
                 Modifier.fillMaxWidth().verticalScroll(scroll).height(heightOf(Duration.between(day.start, day.end)) + 24.dp),
             ) {
                 Hours(day)
-                day.gaps(parts, now).forEach { gap -> GapArea(day, gap, end, onAdd) }
+                day.gaps(parts, now).filter { gap -> wakings.none { it.from < gap.to && it.to > gap.from } }.forEach { gap -> GapArea(day, gap, end, onAdd) }
                 planned.forEach { PlannedBlock(day, it, end) }
                 // Before the current time, which covers it when they are close.
                 day.midnight?.let { NewDate(day, it) }
@@ -136,8 +146,8 @@ fun DayView(
                 parts.forEachIndexed { index, part ->
                     if (!filter.shows(part.sleep.type)) return@forEachIndexed
                     // Parts run newest first, so the one before this in the list comes after it in the day.
-                    // The wake-up needs its own room below the night that ended with it.
-                    val room = if (part.to == day.woke) part.to else parts.getOrNull(index - 1)?.from ?: day.end
+                    // A wake-up or waking needs its own room below the sleep that ended with it.
+                    val room = if (part.to == day.woke || wakings.any { it.from == part.to }) part.to else parts.getOrNull(index - 1)?.from ?: day.end
                     SleepBlock(day, part, room, end) { onOpenSleep(part.sleep) }
                 }
                 // Over the sleeps, which would hide them.
@@ -145,6 +155,8 @@ fun DayView(
                 day.midnight?.let {
                     HorizontalDivider(Modifier.offset(y = heightOf(Duration.between(day.start, it)) - 1.dp), thickness = 2.dp, color = NodkinColors.Text)
                 }
+                // Over the midnight line, which would cross the text.
+                wakings.forEach { WakingArea(day, it, now, end) { onOpenWaking(it) } }
                 feeds?.let { FeedLane(day, it, now, onOpenFeed) }
             }
         }
@@ -175,10 +187,10 @@ private fun Totals(day: DayPage, isToday: Boolean, sleeps: List<Sleep>, empty: B
             }
         }
         if (filter.nights) {
-            val asleep = day.asleep(sleeps, SleepType.NIGHT, now)
+            val nights = day.nights(sleeps, now)
+            nights.forEach { Total(nightSummary(it, spoken = false), nightSummary(it, spoken = true)) }
             when {
-                day.counted(sleeps).any { it.type == SleepType.NIGHT } ->
-                    Total(stringResource(R.string.night_total, words.length(asleep)), stringResource(R.string.night_total, words.spokenLength(asleep)))
+                nights.isNotEmpty() -> Unit
                 isToday -> Total(stringResource(R.string.no_night_yet))
                 else -> Total(stringResource(R.string.no_night))
             }
@@ -223,6 +235,42 @@ private fun WakeUp(day: DayPage, woke: Instant, end: Dp) {
         color = NodkinColors.Awake,
         maxLines = 1,
     )
+}
+
+/** "Awake 25 min", between two night sleeps. A short one is easier to tap than it looks: its area reaches a little over them. */
+@Composable
+private fun WakingArea(day: DayPage, waking: Waking, now: Instant, end: Dp, onClick: () -> Unit) {
+    val words = LocalTimeText.current
+    val from = maxOf(waking.from, day.start)
+    val to = minOf(waking.to, day.end)
+    val height = heightOf(Duration.between(from, to))
+    fun reach(sleep: Duration) = ((TappableHeight - height) / 2).coerceIn(0.dp, heightOf(sleep) / 3)
+    val above = reach(Duration.between(maxOf(waking.before.start, day.start), from).coerceAtLeast(Duration.ZERO))
+    val below = reach(Duration.between(to, waking.after.end ?: now).coerceAtLeast(Duration.ZERO))
+    val spoken = stringResource(R.string.waking_spoken, words.spokenLength(waking.length), words.range(waking.from, waking.to))
+    Box(
+        Modifier
+            .offset(y = heightOf(Duration.between(day.start, from)) - above)
+            .padding(start = LabelWidth, end = end)
+            .fillMaxWidth()
+            .height(above + height + below)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = spoken }
+            .padding(top = above, bottom = below, start = 10.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (height < LowestLabel) return@Box
+        Text(
+            stringResource(R.string.awake_for, words.length(waking.length)),
+            Modifier.background(NodkinColors.Ground).padding(horizontal = 4.dp),
+            style = NodkinText.Small.copy(lineHeight = 1.2.em),
+            fontWeight = FontWeight.Bold,
+            color = NodkinColors.Awake,
+            autoSize = TextAutoSize.StepBased(minFontSize = 5.sp, maxFontSize = NodkinText.Small.fontSize),
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
 }
 
 /** The date that begins at midnight, partway down the page. */

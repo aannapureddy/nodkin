@@ -49,12 +49,14 @@ import app.nodkin.core.report.Accuracy
 import app.nodkin.core.report.DayTotal
 import app.nodkin.core.report.Report
 import app.nodkin.core.sleep.Day
+import app.nodkin.core.sleep.Night
 import app.nodkin.nodkin
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.ScreenTitle
 import app.nodkin.ui.calendar.Segment
 import app.nodkin.ui.calendar.entry
 import app.nodkin.ui.feed.FeedsState
+import app.nodkin.ui.night.nightSummary
 import app.nodkin.ui.rememberNow
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
@@ -173,7 +175,26 @@ internal fun ColumnScope.SleepAmounts(report: Report, today: LocalDate) {
         }
         Text(stringResource(R.string.averages_note), style = NodkinText.Small, color = NodkinColors.Quiet)
     }
-    DayByDay(report.days, view, today)
+    if (view == SleepView.NIGHTS) NightByNight(report.nights, today) else DayByDay(report.days, view, today)
+}
+
+/** Every night whole, newest first, with its wakings. */
+@Composable
+private fun NightByNight(nights: List<Night>, today: LocalDate) {
+    val words = LocalTimeText.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Heading(stringResource(R.string.night_by_night))
+        Text(stringResource(R.string.nights_whole_note), style = NodkinText.Small, color = NodkinColors.Quiet)
+        nights.asReversed().forEach { night ->
+            HorizontalDivider(color = NodkinColors.Line)
+            val day = words.day(night.date, today)
+            val spoken = day + ", " + nightSummary(night, spoken = true)
+            Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) {
+                Text(day, color = NodkinColors.Quiet)
+                Text(nightSummary(night, spoken = false))
+            }
+        }
+    }
 }
 
 /** Every bar in words, newest first, so no amount has to be read off the chart. */

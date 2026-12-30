@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.nodkin.core.report.DayTotal
 import app.nodkin.core.report.Report
+import app.nodkin.core.sleep.Night
 import app.nodkin.data.ClockFormat
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.rememberTimeText
@@ -44,7 +45,7 @@ class SleepAmountsTest {
     private val today = LocalDate.of(2026, 12, 8)
     private val naps = Duration.ofMinutes(195)
     private val night = Duration.ofMinutes(580)
-    private val report = Report((6L downTo 0).map { DayTotal(today.minusDays(it), 3, naps, night) }, naps + night, naps, night, 3.0, Duration.ofMinutes(65), null)
+    private val report = Report((6L downTo 0).map { DayTotal(today.minusDays(it), 3, naps, night) }, naps + night, naps, night, 3.0, Duration.ofMinutes(65), null, listOf(Night(today.minusDays(1), night, emptyList())))
 
     @Before
     fun show() = compose.setContent {
@@ -93,7 +94,7 @@ class SleepAmountsTest {
         compose.onNodeWithText("Average 9 h 40 min a day").assertIsDisplayed()
         // The bar's thin edge is in the other color.
         assertTrue(bar("Monday, December 7, Night 9 hours 40 minutes").second >= 98)
-        compose.onNodeWithContentDescription("Yesterday, Night 9 hours 40 minutes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Yesterday, Night, 9 hours 40 minutes asleep").performScrollTo().assertIsDisplayed()
     }
 
     private fun choose(view: String) = compose.onNodeWithText(view).performClick()

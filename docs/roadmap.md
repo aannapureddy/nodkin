@@ -14,6 +14,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.11.0 | A past feed can be saved with only a side | Done |
 | 0.12.0 | Setup offers import, restore or skip after the baby's details | Done |
 | 0.13.0 | The nap range is as wide as its record says it should be | Done |
+| 0.14.0 | Night wakings: shown, added, changed and removed | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## How calendar days work
@@ -33,6 +34,18 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - What is hidden in the calendar is kept in memory only, so everything shows again after the app is closed.
 - Reports keep to midnight, so a day's night sleep there comes from two nights. The calendar adds up one whole night.
 
+## Wakings at night
+
+- A waking is the gap between two night sleeps in the same night. It is worked out from them and never stored, so imported nights show them too. After 6 hours awake it is another night.
+- For dates and totals, a night with wakings is treated as one sleep from its first moment to its last. It counts on the page where it begins, so what is drawn and what is added up can't disagree.
+- After a long trip, two nights can begin on one calendar page. Each is then listed on its own, never added together.
+- The last wake-up isn't a waking: the parent tapped "Up for the day", or no night sleep follows. A feed during a sleep doesn't make one.
+- Adding a waking splits a sleep. The later part keeps the id, the mood and "Up for the day", because the estimate and alert that morning point to it. Notes stay with the first part.
+- An added waking is marked on the later part (`wakingAdded`), and estimates join it back first (`Wakings.asLogged`). So writing one down later can't move an estimate, an alert or a planned nap. Correcting or removing one that was logged as it happened changes the record, and estimates follow it.
+- Removing one joins the two sleeps and keeps both notes. Undo puts both back exactly, unless the night has changed since.
+- Estimates learn as they always have: only from time awake that begins between 6 AM and 8 PM, or after "Up for the day."
+- Never a score, target, average or "good night" label.
+
 ## Rules for feeds
 
 - **Answer one question first:** which side was last, for how long, and how long ago that feed started.
@@ -50,4 +63,4 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - An imported feed that used both sides has no last side, because the file doesn't say.
 - Importing a file again adds only what is missing, even after edits. A feed logged in both apps keeps Nodkin's version: breast feeds that overlap, or bottles within 5 minutes.
 - A past feed needs a side or minutes, not both. Without minutes they are stored as empty, never zero, and the feed is a moment: it can't overlap another. It counts as a feed and a side, and reports note how many had no minutes.
-- A backup with feeds is marked format 2, 3 if a usual bedtime changed a sleep's label, or 4 if a feed has no minutes. Older versions refuse what they can't read rather than change it. Older backups still open.
+- A backup with feeds is marked format 2, 3 if a usual bedtime changed a sleep's label, 4 if a feed has no minutes, or 5 if a waking was added by hand. Older versions refuse what they can't read rather than change it. Older backups still open.

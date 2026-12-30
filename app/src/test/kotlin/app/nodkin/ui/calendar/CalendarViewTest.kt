@@ -234,4 +234,32 @@ class CalendarViewTest {
         compose.onNodeWithContentDescription("Monday, December 7, 1 nap, 1 hour 15 minutes, Night, 10 hours 10 minutes asleep").performClick()
         assertEquals(monday, opened)
     }
+
+    @Test
+    fun `two nights that begin on one page after a trip are both listed`() {
+        // Slept in Paris, seen from Los Angeles: to bed at 12:30 AM one night, and at 8:30 PM the next.
+        val paris = ZoneId.of("Europe/Paris")
+        fun night(from: String, to: String) = LocalDateTime.parse("2026-12-$from").atZone(paris).toInstant().let {
+            Sleep(from, it, paris, LocalDateTime.parse("2026-12-$to").atZone(paris).toInstant(), paris, SleepType.NIGHT)
+        }
+        val sleeps = listOf(night("08T00:30", "08T06:50"), night("08T20:30", "09T06:50"))
+        val now = at("10T12:00")
+        val pages = CalendarPages(sleeps, zone, null, now)
+        val week = mutableStateOf(false)
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    if (week.value) {
+                        WeekView(pages.week(pages.today), sleeps, CalendarFilter(), pages.today, now) {}
+                    } else {
+                        Box(Modifier.height(560.dp)) { DayView(pages.page(monday), false, sleeps, null, null, now, {}, {}, {}) }
+                    }
+                }
+            }
+        }
+        val nights = listOf("Night, 6 hours 20 minutes asleep", "Night, 10 hours 20 minutes asleep")
+        nights.forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
+        week.value = true
+        compose.onNodeWithContentDescription("Monday, December 7, No naps, " + nights.joinToString()).assertExists()
+    }
 }
