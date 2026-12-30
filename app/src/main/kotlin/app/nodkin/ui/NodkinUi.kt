@@ -59,8 +59,6 @@ import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.data.FeedChange
 import app.nodkin.data.SaveResult
-import app.nodkin.ui.backup.DataViewModel
-import app.nodkin.ui.backup.rememberRestore
 import app.nodkin.ui.calendar.CalendarScreen
 import app.nodkin.ui.edit.EditScreen
 import app.nodkin.ui.feed.BottleScreen
@@ -76,6 +74,7 @@ import app.nodkin.ui.imports.PickExport
 import app.nodkin.ui.reports.ReportsScreen
 import app.nodkin.ui.settings.SettingsScreen
 import app.nodkin.ui.setup.BabyForm
+import app.nodkin.ui.setup.Setup
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 import app.nodkin.ui.theme.NodkinTheme
@@ -137,43 +136,17 @@ fun NodkinUi(shared: Uri?, onSharedTaken: () -> Unit, asked: String?, onAskedTak
         onPauseOrDispose {}
     }
 
-    // Import needs the baby saved first, so setup asks for it and the next screen opens the file picker.
-    var importNext by rememberSaveable { mutableStateOf(false) }
+    // What setup did, to say on the next screen.
+    var news by rememberSaveable { mutableStateOf<String?>(null) }
 
     NodkinTheme {
         if (state == null) return@NodkinTheme
         CompositionLocalProvider(LocalTimeText provides rememberTimeText(state.clockFormat, state.today.zone)) {
             if (state.baby == null) {
-                Setup(model, onImport = { importNext = true })
+                Setup(onSave = model::saveBaby, onImported = { news = it })
             } else {
-                Screens(state, model, shared, onSharedTaken, importNext, onImportOpened = { importNext = false }, asked, onAskedTaken)
+                Screens(state, model, shared, onSharedTaken, news, onNewsTold = { news = null }, asked, onAskedTaken)
             }
-        }
-    }
-}
-
-@Composable
-private fun Setup(model: MainViewModel, onImport: () -> Unit) {
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val res = LocalResources.current
-    val restore = rememberRestore(viewModel<DataViewModel>(), replaces = false) { message ->
-        scope.launch { snackbar.showSnackbar(res.getString(message), duration = SnackbarDuration.Long) }
-    }
-    Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = 160.dp)) },
-    ) { insets ->
-        Box(Modifier.padding(insets).consumeWindowInsets(insets)) {
-            BabyForm(
-                existing = null,
-                onSave = model::saveBaby,
-                onSaveAndImport = {
-                    onImport()
-                    model.saveBaby(it)
-                },
-                onRestore = restore,
-            )
         }
     }
 }
@@ -184,8 +157,8 @@ private fun Screens(
     model: MainViewModel,
     shared: Uri?,
     onSharedTaken: () -> Unit,
-    importNext: Boolean,
-    onImportOpened: () -> Unit,
+    news: String?,
+    onNewsTold: () -> Unit,
     asked: String?,
     onAskedTaken: () -> Unit,
 ) {
@@ -213,10 +186,10 @@ private fun Screens(
     )
 
     val pickExport = rememberLauncherForActivityResult(PickExport()) { uri -> uri?.let(::openImport) }
-    LaunchedEffect(importNext) {
-        if (importNext) {
-            onImportOpened()
-            pickExport.launch(PickExport.AnyFile)
+    LaunchedEffect(news) {
+        if (news != null) {
+            onNewsTold()
+            tell(news)
         }
     }
     LaunchedEffect(shared) {
@@ -242,7 +215,7 @@ private fun Screens(
     }
 
     fun back() {
-        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (stack.size > 1 && stack.removeAt(stack.lastIndex) == Import) imports.close()
     }
 
     fun openTimer() {
@@ -490,7 +463,8 @@ private fun Screens(
                         onImport = {
                             imports.save(
                                 onDone = { sleepCount, feedCount ->
-                                    while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                                    // Unless another file was opened in the meantime.
+                                    if (imports.preview == null) while (stack.size > 1) stack.removeAt(stack.lastIndex)
                                     tell(res.getString(R.string.imported, words.records(sleepCount, feedCount)))
                                 },
                                 onProblem = { tell(res.getString(it)) },

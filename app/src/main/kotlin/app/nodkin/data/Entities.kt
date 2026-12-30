@@ -9,6 +9,7 @@ import app.nodkin.core.sleep.Mood
 import app.nodkin.core.sleep.Place
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
+import java.io.Serializable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -88,7 +89,7 @@ data class Baby(
     val bornBefore37Weeks: Boolean = false,
     val usualWake: LocalTime? = null,
     val usualBedtime: LocalTime? = null,
-)
+) : Serializable
 
 fun SleepEntity.toModel() = Sleep(
     id = id,
