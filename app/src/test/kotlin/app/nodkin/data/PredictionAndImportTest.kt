@@ -238,6 +238,36 @@ class PredictionAndImportTest {
     }
 
     @Test
+    fun `the range still updates each morning when a night is labelled only after stopping it`() = runTest {
+        db.baby().put(Baby("Test", LocalDate.of(2030, 1, 1)).toEntity(now))
+        val ranges = mutableListOf<Long>()
+        fun on(day: Long, time: String) = LocalDate.of(2030, 5, 1).plusDays(day).atTime(LocalTime.parse(time)).atZone(zone).toInstant()
+        for (day in 1L..10L) {
+            // Asleep before 8 PM, so the clock calls it a nap until the parent says otherwise.
+            now = on(day - 1, "19:00")
+            var last = (sleeps.start() as SaveResult.Saved).sleep
+            now = on(day, "06:30")
+            sleeps.stop(last.id)
+            predictions.update()
+            now = on(day, "06:31")
+            sleeps.save(checkNotNull(sleeps.byId(last.id)).chosen(SleepType.NIGHT))
+            val nap = predictions.update()?.outlook as Outlook.Nap
+            ranges += nap.margin.toMinutes()
+            assertEquals(LocalDate.of(2030, 5, 1).plusDays(day).toString(), db.predictions().bySleep(last.id)?.morning)
+            // In turn far too soon and far too late, so the estimates miss by a lot.
+            repeat(4) { index ->
+                now = now.plus(Duration.ofMinutes(if (index % 2 == 0) 50 else 140))
+                last = (sleeps.start() as SaveResult.Saved).sleep
+                now = now.plus(Duration.ofMinutes(40))
+                sleeps.stop(last.id)
+                assertEquals("the same all day", ranges.last(), (predictions.update()?.outlook as? Outlook.Nap)?.margin?.toMinutes() ?: ranges.last())
+            }
+        }
+        assertEquals("five scores a day, so 20 after four days", List(4) { 15L }, ranges.take(4))
+        assertTrue("$ranges", ranges.drop(4).all { it > 15 })
+    }
+
+    @Test
     fun `the range follows its record, and the estimate and alert don't move`() = runTest {
         now = at("06:40")
         fillRecord()

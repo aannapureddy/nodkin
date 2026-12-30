@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 8,
-    "identityHash": "ddcabddd922f9dbe7bb9a2cafc988d69",
+    "identityHash": "ce2b17d8b29d1cefaa6573367ff0096b",
     "entities": [
       {
         "tableName": "sleep",
@@ -233,7 +233,7 @@
       },
       {
         "tableName": "prediction",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sleepId` TEXT NOT NULL, `wokeMs` INTEGER NOT NULL, `madeMs` INTEGER NOT NULL, `predictedMs` INTEGER NOT NULL, `ageOnlyMs` INTEGER, `actualMs` INTEGER, `periods` INTEGER NOT NULL, `medianMinutes` REAL, `afterShortNap` INTEGER NOT NULL, `manual` INTEGER NOT NULL, `alertedMs` INTEGER, `marginMinutes` INTEGER, PRIMARY KEY(`sleepId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sleepId` TEXT NOT NULL, `wokeMs` INTEGER NOT NULL, `madeMs` INTEGER NOT NULL, `predictedMs` INTEGER NOT NULL, `ageOnlyMs` INTEGER, `actualMs` INTEGER, `periods` INTEGER NOT NULL, `medianMinutes` REAL, `afterShortNap` INTEGER NOT NULL, `manual` INTEGER NOT NULL, `alertedMs` INTEGER, `marginMinutes` INTEGER, `morning` TEXT, PRIMARY KEY(`sleepId`))",
         "fields": [
           {
             "fieldPath": "sleepId",
@@ -301,6 +301,11 @@
             "fieldPath": "marginMinutes",
             "columnName": "marginMinutes",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "morning",
+            "columnName": "morning",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -443,7 +448,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ddcabddd922f9dbe7bb9a2cafc988d69')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ce2b17d8b29d1cefaa6573367ff0096b')"
     ]
   }
 }

@@ -19,6 +19,7 @@ import java.time.Clock
 import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
@@ -112,6 +113,7 @@ data class BackupPrediction(
     val manual: Boolean = false,
     val alerted: String? = null,
     val marginMinutes: Long? = null,
+    val morning: String? = null,
 )
 
 @Serializable
@@ -457,6 +459,7 @@ private fun PredictionEntity.toBackup() = BackupPrediction(
     manual = manual,
     alerted = alertedMs?.let(::text),
     marginMinutes = marginMinutes,
+    morning = morning,
 )
 
 private fun BackupPrediction.toEntity() = PredictionEntity(
@@ -472,4 +475,5 @@ private fun BackupPrediction.toEntity() = PredictionEntity(
     manual = manual,
     alertedMs = alerted?.let(::ms),
     marginMinutes = marginMinutes?.also { require(it in ShownMarginMinutes) },
+    morning = morning?.let { LocalDate.parse(it).toString() },
 )
