@@ -154,6 +154,7 @@ class BackupTest {
         }
         broken("America/New_York", "Nowhere/Town")
         broken("\"NIGHT\"", "\"SIESTA\"")
+        listOf("-30", "9000", "9000000000000000000").forEach { broken("\"marginMinutes\": 35", "\"marginMinutes\": $it") }
         broken("1970-01-01T00:15:00.123Z", "not a time")
         broken("\"id\": \"b\"", "\"id\": \"a\"")
         // Overlapping sleeps: b now ends after c starts.
