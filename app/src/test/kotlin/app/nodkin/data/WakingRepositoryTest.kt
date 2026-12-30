@@ -189,4 +189,13 @@ class WakingRepositoryTest {
         assertEquals(listOf(at("07T20:30") to at("08T02:00"), at("08T04:20") to at("08T06:40")), spans())
         assertEquals("estimates see it too", stored(), Wakings.asLogged(stored()))
     }
+
+    @Test
+    fun `deleting a nap logged during an added waking changes nothing about the night`() = runTest {
+        val saved = save(whole)
+        sleeps.addWaking(saved, at("08T02:00"), at("08T03:00"))
+        val before = stored()
+        sleeps.delete(save(sleep("08T02:10", "08T02:40", SleepType.NAP)).id)
+        assertEquals(before, stored())
+    }
 }

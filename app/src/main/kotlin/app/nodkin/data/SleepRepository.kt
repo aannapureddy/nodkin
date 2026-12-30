@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepProblem
 import app.nodkin.core.sleep.SleepRules
+import app.nodkin.core.sleep.SleepType
 import app.nodkin.core.sleep.Waking
 import app.nodkin.core.sleep.Wakings
 import java.time.Clock
@@ -160,7 +161,7 @@ class SleepRepository(
     suspend fun delete(id: String) {
         db.withTransaction {
             // The waking before the next sleep is gone with this one, so estimates must see the gap as it now is.
-            val next = dao.byId(id)?.let { dao.nextAfter(it.startMs) }
+            val next = dao.byId(id)?.takeIf { it.type == SleepType.NIGHT }?.let { dao.nextAfter(it.startMs) }
             dao.delete(id)
             if (next?.wakingAdded == true) dao.put(next.copy(wakingAdded = false))
         }
