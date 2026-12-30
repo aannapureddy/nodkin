@@ -74,7 +74,7 @@ fun Setup(onSave: (Baby) -> Unit, onImported: (String) -> Unit) {
     val previewing = imports.preview != null && imports.baby == details
     BackHandler(choosing) {
         if (!previewing) choosing = false
-        imports.close()
+        imports.stop()
     }
 
     Scaffold(
@@ -108,7 +108,7 @@ fun Setup(onSave: (Baby) -> Unit, onImported: (String) -> Unit) {
                     onImport = { pickExport.launch(PickExport.AnyFile) },
                     onRestore = restore,
                     onSkip = {
-                        imports.close()
+                        imports.stop()
                         onSave(baby)
                     },
                 )
