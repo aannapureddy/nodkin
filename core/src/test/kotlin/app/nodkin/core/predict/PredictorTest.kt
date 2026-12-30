@@ -18,7 +18,7 @@ class PredictorTest {
     private val zone = ZoneId.of("America/Los_Angeles")
     private val today = LocalDate.of(2030, 6, 20)
     private val tenWeeks = BabyFacts(today.minusWeeks(10))
-    private val sixMonths = BabyFacts(today.minusMonths(6))
+    private val sixMonths = BabyFacts(today.minusMonths(6).minusDays(10)) // Past the week when the window still changes.
     private var ids = 0
 
     private fun at(time: String, date: LocalDate = today): Instant = LocalDateTime.of(date, LocalTime.parse(time)).atZone(zone).toInstant()
@@ -97,7 +97,7 @@ class PredictorTest {
 
     @Test
     fun `early babies count from the due date`() {
-        val baby = BabyFacts(today.minusMonths(3), dueDate = today.minusMonths(1), bornBefore37Weeks = true)
+        val baby = BabyFacts(today.minusMonths(3).minusDays(10), dueDate = today.minusMonths(1), bornBefore37Weeks = true)
         assertEquals(Outlook.TooYoung, Predictor(baby).outlook(listOf(napUntil("10:00"))))
         assertEquals(at("11:30"), nap(baby.copy(bornBefore37Weeks = false), listOf(napUntil("10:00"))).at)
     }
