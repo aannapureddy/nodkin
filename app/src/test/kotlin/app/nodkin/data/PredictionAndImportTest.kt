@@ -239,7 +239,7 @@ class PredictionAndImportTest {
 
     @Test
     fun `the range still updates each morning when a night is labelled only after stopping it`() = runTest {
-        db.baby().put(Baby("Test", LocalDate.of(2030, 1, 1)).toEntity(now))
+        db.baby().put(Baby("Test", LocalDate.of(2029, 12, 15)).toEntity(now))
         val ranges = mutableListOf<Long>()
         fun on(day: Long, time: String) = LocalDate.of(2030, 5, 1).plusDays(day).atTime(LocalTime.parse(time)).atZone(zone).toInstant()
         for (day in 1L..10L) {
