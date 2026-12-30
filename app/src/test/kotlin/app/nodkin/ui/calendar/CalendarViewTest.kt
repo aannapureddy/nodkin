@@ -3,13 +3,18 @@ package app.nodkin.ui.calendar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,13 +25,19 @@ import androidx.compose.ui.unit.dp
 import app.nodkin.core.feed.Feed
 import app.nodkin.core.feed.FeedRules
 import app.nodkin.core.feed.Side
+import app.nodkin.core.predict.PredictionConfig
+import app.nodkin.core.predict.Predictor
 import app.nodkin.core.sleep.CalendarPages
 import app.nodkin.core.sleep.Gap
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
+import app.nodkin.data.Baby
 import app.nodkin.data.ClockFormat
+import app.nodkin.data.Prediction
+import app.nodkin.data.facts
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.rememberTimeText
+import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinTheme
 import java.time.Duration
 import java.time.Instant
@@ -148,6 +159,65 @@ class CalendarViewTest {
     }
 
     @Test
+    fun `planned naps hide with naps`() {
+        val now = at("07T09:00")
+        val sleeps = listOf(lastNight)
+        val baby = Baby("Testbaby", monday.minusMonths(6))
+        val prediction = Prediction(Predictor(baby.facts()).outlook(sleeps), baby, PredictionConfig(), sleeps)
+        val filter = mutableStateOf(CalendarFilter())
+        val pages = CalendarPages(sleeps, zone, null, now)
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    DayView(pages.page(monday), true, sleeps, null, prediction, now, {}, {}, {}, filter.value)
+                }
+            }
+        }
+        fun planned() = compose.onAllNodesWithText("Likely", substring = true).fetchSemanticsNodes().size
+        assertTrue(planned() > 0)
+        filter.value = CalendarFilter(naps = false)
+        assertEquals(0, planned())
+    }
+
+    @Test
+    fun `the week leaves out what is hidden, drawn and spoken`() {
+        val sleeps = listOf(lastNight, nap, tonight)
+        val now = at("08T12:00")
+        val pages = CalendarPages(sleeps, zone, null, now)
+        val filter = mutableStateOf(CalendarFilter())
+        compose.setContent {
+            NodkinTheme {
+                CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
+                    WeekView(pages.week(pages.today), sleeps, filter.value, pages.today, now) {}
+                }
+            }
+        }
+        fun colors(spoken: String): List<Boolean> {
+            val column = compose.onNodeWithContentDescription(spoken).captureToImage().toPixelMap()
+            val seen = (0 until column.height).map { column[column.width / 2, it] }.toSet()
+            return listOf(NodkinColors.Sleep in seen, NodkinColors.Night in seen)
+        }
+        assertEquals(listOf(true, true), colors("Monday, December 7, 1 nap, 1 hour 15 minutes, Night, 10 hours 10 minutes asleep"))
+        filter.value = CalendarFilter(nights = false)
+        assertEquals(listOf(true, false), colors("Monday, December 7, 1 nap, 1 hour 15 minutes"))
+        filter.value = CalendarFilter(naps = false)
+        assertEquals(listOf(false, true), colors("Monday, December 7, Night, 10 hours 10 minutes asleep"))
+    }
+
+    @Test
+    fun `the buttons keep their whole names on a narrow screen at double text size`() {
+        RuntimeEnvironment.setFontScale(2f)
+        compose.setContent {
+            NodkinTheme { FilterRow(CalendarFilter(), true, Modifier.width(272.dp)) {} }
+        }
+        listOf("Naps", "Nights", "Feeds").forEach { name ->
+            val shown = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(name, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(shown) }
+            assertFalse(name, shown.single().didOverflowWidth)
+        }
+    }
+
+    @Test
     fun `the week lines up on one start hour`() {
         val sleeps = listOf(lastNight, nap, tonight)
         val now = at("08T12:00")
@@ -156,12 +226,12 @@ class CalendarViewTest {
         compose.setContent {
             NodkinTheme {
                 CompositionLocalProvider(LocalTimeText provides rememberTimeText(ClockFormat.HOURS_12, zone)) {
-                    WeekView(pages.week(pages.today), sleeps, pages.today, now) { opened = it }
+                    WeekView(pages.week(pages.today), sleeps, CalendarFilter(), pages.today, now) { opened = it }
                 }
             }
         }
         listOf("6 AM", "12 PM", "6 PM", "12 AM").forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertExists() }
-        compose.onNodeWithContentDescription("Monday, December 7, 1 nap, 1 hour 15 minutes").performClick()
+        compose.onNodeWithContentDescription("Monday, December 7, 1 nap, 1 hour 15 minutes, Night, 10 hours 10 minutes asleep").performClick()
         assertEquals(monday, opened)
     }
 }

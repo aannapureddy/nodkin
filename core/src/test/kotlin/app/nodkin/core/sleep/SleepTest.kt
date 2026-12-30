@@ -4,6 +4,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,6 +71,46 @@ class SleepTest {
         assertEquals(SleepType.NIGHT, guess("20:00"))
         assertEquals(SleepType.NIGHT, guess("05:59"))
         assertEquals(SleepType.NAP, guess("06:00"))
+    }
+
+    @Test
+    fun `with a usual bedtime, night begins 30 minutes before it`() {
+        fun guess(time: String, bedtime: String?) = SleepType.guess(at("2030-05-01T$time"), la, bedtime?.let(LocalTime::parse))
+        val expected = mapOf(
+            ("19:05" to "19:30") to SleepType.NIGHT,
+            ("18:50" to "19:30") to SleepType.NAP,
+            ("19:00" to "19:30") to SleepType.NIGHT,
+            ("18:59" to "19:30") to SleepType.NAP,
+            ("23:59" to "19:30") to SleepType.NIGHT,
+            ("05:59" to "19:30") to SleepType.NIGHT,
+            ("06:00" to "19:30") to SleepType.NAP,
+            ("11:59" to "19:30") to SleepType.NAP,
+            // Later than the usual 8 PM.
+            ("20:29" to "21:00") to SleepType.NAP,
+            ("20:30" to "21:00") to SleepType.NIGHT,
+            // After midnight.
+            ("23:44" to "00:15") to SleepType.NAP,
+            ("23:45" to "00:15") to SleepType.NIGHT,
+            ("00:20" to "01:00") to SleepType.NIGHT,
+            // Morning chosen by mistake: naps stay naps.
+            ("08:00" to "07:30") to SleepType.NAP,
+            ("14:00" to "07:30") to SleepType.NAP,
+            ("19:59" to null) to SleepType.NAP,
+            ("20:00" to null) to SleepType.NIGHT,
+        )
+        assertEquals(expected, expected.mapValues { (case, _) -> guess(case.first, case.second) })
+    }
+
+    @Test
+    fun `a label from bedtime keeps what the clock says, and the parent's choice replaces both`() {
+        val bedtime = LocalTime.of(19, 30)
+        val evening = sleep(at("2030-05-01T19:05"), null).labelled(bedtime)
+        assertEquals(SleepType.NIGHT to SleepType.NAP, evening.type to evening.typeForEstimates)
+        assertEquals(null, sleep(at("2030-05-01T21:00"), null).labelled(bedtime).clockType)
+        val chosen = evening.chosen(SleepType.NIGHT)
+        assertEquals(SleepType.NIGHT to SleepType.NIGHT, chosen.type to chosen.typeForEstimates)
+        // Still asked about when it would have been before.
+        assertEquals(sleep(evening.start, null).isUnusuallyLong(at("2030-05-01T23:05")), evening.isUnusuallyLong(at("2030-05-01T23:05")))
     }
 
     @Test

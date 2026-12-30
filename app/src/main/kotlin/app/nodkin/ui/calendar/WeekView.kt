@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.nodkin.R
 import app.nodkin.core.sleep.DayPage
-import app.nodkin.core.sleep.DayPart
 import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepType
 import app.nodkin.ui.LocalTimeText
@@ -50,15 +49,11 @@ private val WeekHeight = 528.dp
 
 /** Seven days side by side, to show the pattern. Tap a day to open it. */
 @Composable
-fun WeekView(days: List<DayPage>, sleeps: List<Sleep>, today: LocalDate, now: Instant, onOpenDay: (LocalDate) -> Unit) {
+fun WeekView(days: List<DayPage>, sleeps: List<Sleep>, filter: CalendarFilter, today: LocalDate, now: Instant, onOpenDay: (LocalDate) -> Unit) {
     val words = LocalTimeText.current
     // Measured in small text, because the largest text sizes scale less.
     val axisWidth = with(LocalDensity.current) { NodkinText.Small.fontSize.toDp() } * 3.4f
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Key(stringResource(R.string.type_nap), NodkinColors.Sleep)
-            Key(stringResource(R.string.type_night), NodkinColors.Night)
-        }
         Spacer(Modifier.height(12.dp))
         Row {
             Column(Modifier.width(axisWidth).clearAndSetSemantics {}) {
@@ -78,7 +73,7 @@ fun WeekView(days: List<DayPage>, sleeps: List<Sleep>, today: LocalDate, now: In
             }
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 days.forEach { day ->
-                    DayColumn(day, day.parts(sleeps, now), day.counted(sleeps), now, day.date == today, Modifier.weight(1f)) { onOpenDay(day.date) }
+                    DayColumn(day, sleeps, filter, now, day.date == today, Modifier.weight(1f)) { onOpenDay(day.date) }
                 }
             }
         }
@@ -86,16 +81,18 @@ fun WeekView(days: List<DayPage>, sleeps: List<Sleep>, today: LocalDate, now: In
 }
 
 @Composable
-private fun DayColumn(day: DayPage, parts: List<DayPart>, counted: List<Sleep>, now: Instant, isToday: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun DayColumn(day: DayPage, sleeps: List<Sleep>, filter: CalendarFilter, now: Instant, isToday: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val words = LocalTimeText.current
-    val naps = counted.filter { it.type == SleepType.NAP }
-    val napLength = naps.fold(Duration.ZERO) { sum, nap -> sum + nap.clockLength(now) }
-    val summary = if (naps.isEmpty()) {
+    val parts = day.parts(sleeps, now).filter { filter.shows(it.sleep.type) }
+    val naps = day.counted(sleeps).count { it.type == SleepType.NAP }
+    val night = day.asleep(sleeps, SleepType.NIGHT, now)
+    val napSummary = if (naps == 0) {
         stringResource(R.string.no_naps)
     } else {
-        pluralStringResource(R.plurals.naps_total, naps.size, naps.size, words.spokenLength(napLength))
+        pluralStringResource(R.plurals.naps_total, naps, naps, words.spokenLength(day.asleep(sleeps, SleepType.NAP, now)))
     }
-    val spoken = "${words.fullDay(day.date)}, $summary"
+    val nightSummary = if (night.isZero) stringResource(R.string.no_night) else stringResource(R.string.night_total, words.spokenLength(night))
+    val spoken = listOfNotNull(words.fullDay(day.date), napSummary.takeIf { filter.naps }, nightSummary.takeIf { filter.nights }).joinToString()
     Column(
         modifier
             .clickable(role = Role.Button, onClick = onClick)
@@ -120,13 +117,5 @@ private fun DayColumn(day: DayPage, parts: List<DayPart>, counted: List<Sleep>, 
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun Key(text: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(color))
-        Text(text, style = NodkinText.Small, color = NodkinColors.Quiet)
     }
 }

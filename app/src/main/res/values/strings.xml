@@ -88,6 +88,19 @@
     <string name="later_week">Next week</string>
     <string name="nothing_that_day">Nothing logged. Tap a time to add a sleep.</string>
     <string name="no_naps">No naps</string>
+    <string name="night_total">Night, %1$s asleep</string>
+    <string name="no_night">No night sleep</string>
+    <string name="no_night_yet">No night sleep yet</string>
+    <string name="filter_naps">Naps</string>
+    <string name="filter_nights">Nights</string>
+    <string name="show_all">Show all</string>
+    <string name="nothing_selected">Nothing selected</string>
+    <string name="naps_hidden">Naps hidden</string>
+    <string name="nights_hidden">Nights hidden</string>
+    <string name="feeds_hidden">Feeds hidden</string>
+    <string name="naps_and_nights_hidden">Naps and nights hidden</string>
+    <string name="naps_and_feeds_hidden">Naps and feeds hidden</string>
+    <string name="nights_and_feeds_hidden">Nights and feeds hidden</string>
     <string name="add_between">Add a sleep, %1$s</string>
 
     <string name="likely">Likely %1$s</string>
@@ -458,10 +471,13 @@
     <string name="average_a_day">Average %1$s a day</string>
     <string name="no_average_yet">The average appears after the first full day.</string>
     <string name="nothing_logged_day">nothing logged</string>
-    <plurals name="total_and_naps">
-        <item quantity="one">%1$s, %2$d nap</item>
-        <item quantity="other">%1$s, %2$d naps</item>
-    </plurals>
+    <string name="view_all">All</string>
+    <string name="naps_amount">Naps %1$s</string>
+    <string name="night_amount">Night %1$s</string>
+    <string name="night_time">Night sleep, hours a day</string>
+    <string name="nap_time">Nap time, hours a day</string>
+    <string name="day_by_day">Day by day</string>
+    <string name="report_midnight_note">These days run from midnight to midnight, so a day\'s night sleep comes from two nights.</string>
     <string name="naps_a_day">Naps a day</string>
     <string name="average_nap">Average nap</string>
     <string name="averages_note">Daily averages leave out today and days with nothing logged.</string>

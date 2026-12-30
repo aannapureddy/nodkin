@@ -10,6 +10,7 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 | 0.7.0 | Feed history: Huckleberry import, calendar lane, spreadsheet export | Done |
 | 0.8.0 | Seven-day feed report | Done |
 | 0.9.0 | Calendar days start at the morning wake-up | Done |
+| 0.10.0 | Naps and night sleep shown separately; night starts around the usual bedtime | Done |
 | Later | Live Update and a Home screen widget | Ask first |
 
 ## How calendar days work
@@ -20,6 +21,14 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 - It ends where the next day starts, so every moment is on exactly one page.
 - Today lasts 24 hours, or until tomorrow's page would start if that is later. After midnight, Today is still the page that began yesterday morning.
 - A sleep counts in one day's total. The end of the night, drawn at the top of a page, counts on the page before.
+
+## How naps and nights are told apart
+
+- A new or imported sleep is labelled night if it starts from 30 minutes before the usual bedtime, or before 6 AM. Without a bedtime, night starts at 8 PM.
+- The parent's choice always wins. Saved sleeps are never relabelled, even when the bedtime changes.
+- Estimates and alerts keep to 8 PM. When bedtime makes a label differ from that, the sleep also stores what the clock alone says (`clockType`), and `typeForEstimates` uses it. If the parent picks a label, estimates use the pick, as they always have.
+- What is hidden in the calendar is kept in memory only, so everything shows again after the app is closed.
+- Reports keep to midnight, so a day's night sleep there comes from two nights. The calendar adds up one whole night.
 
 ## Rules for feeds
 

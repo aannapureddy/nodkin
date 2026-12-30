@@ -24,6 +24,10 @@ data class DayPage(
      */
     fun counted(sleeps: List<Sleep>): List<Sleep> = sleeps.filter { it.start >= countFrom && it.start < countTo }
 
+    /** Time asleep in the sleeps of one [type] that count toward this day. Time awake between them is left out. */
+    fun asleep(sleeps: List<Sleep>, type: SleepType, now: Instant): Duration =
+        counted(sleeps).filter { it.type == type }.fold(Duration.ZERO) { sum, sleep -> sum + sleep.clockLength(now) }
+
     /** The first moment of the next date, when this page runs past it. */
     val midnight: Instant? get() = date.plusDays(1).atStartOfDay(zone).toInstant().takeIf { it > start && it < end }
 }

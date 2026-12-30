@@ -1,6 +1,9 @@
 package app.nodkin.ui
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.nodkin.core.alert.AlertSettings
@@ -12,6 +15,7 @@ import app.nodkin.data.SaveResult
 import app.nodkin.data.toEntity
 import app.nodkin.data.toModel
 import app.nodkin.nodkin
+import app.nodkin.ui.calendar.CalendarFilter
 import app.nodkin.ui.feed.FeedsState
 import java.time.Instant
 import java.time.LocalDate
@@ -44,6 +48,9 @@ data class MainState(
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val nodkin = app.nodkin
+
+    /** Here, so it lasts until the app is closed and never longer. */
+    var calendarFilter by mutableStateOf(CalendarFilter())
 
     /** Follows midnight and time zone changes while the app is open. */
     @OptIn(ExperimentalCoroutinesApi::class)

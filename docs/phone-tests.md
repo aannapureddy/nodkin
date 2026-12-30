@@ -20,6 +20,8 @@ The alerts pass on an Android 17 emulator. A real phone adds things an emulator 
 
 1. **Open it in the afternoon.** Is the morning wake-up near the top, where you want it?
 2. **Open it during a night feed.** It should say Today, on the page that began yesterday morning, at the current time.
+3. **Turn Nights off, then swipe the app away and open it again.** Everything should be showing.
+4. **With TalkBack on, touch Naps, Nights and Feeds.** Each should say whether it is on or off.
 
 ## Feeds
 

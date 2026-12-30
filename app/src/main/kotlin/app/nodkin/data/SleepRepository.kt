@@ -6,6 +6,7 @@ import app.nodkin.core.sleep.SleepProblem
 import app.nodkin.core.sleep.SleepRules
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -38,10 +39,12 @@ class SleepRepository(
 
     suspend fun byId(id: String): Sleep? = dao.byId(id)?.toModel()
 
+    suspend fun usualBedtime(): LocalTime? = db.baby().get()?.toModel()?.usualBedtime
+
     /** Starts a sleep now. If one is already running, a second tap changes nothing. */
     suspend fun start(): SaveResult {
         val now = clock.instant()
-        return save(Sleep(id = UUID.randomUUID().toString(), start = now, startZone = zone(), createdAt = now))
+        return save(Sleep(id = UUID.randomUUID().toString(), start = now, startZone = zone(), createdAt = now).labelled(usualBedtime()))
     }
 
     /** Stops the sleep with this id. Does nothing if it has already ended or been deleted. */

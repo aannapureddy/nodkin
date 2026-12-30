@@ -11,6 +11,7 @@ import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlin.random.Random
 import org.junit.Test
 
 class PredictorTest {
@@ -215,4 +216,50 @@ class PredictorTest {
         assertNull(Predictor.median(emptyList()))
         assertEquals(2.5, Predictor.median(listOf(4, 1, 3, 2)))
     }
+
+    @Test
+    fun `labelling by bedtime moves no estimate, whatever the bedtime`() {
+        val random = Random(7)
+        var relabelled = 0
+        repeat(300) {
+            val bedtime = LocalTime.of(18, 0).plusMinutes(random.nextLong(300))
+            val baby = BabyFacts(today.minusWeeks(random.nextLong(8, 50)), usualBedtime = bedtime)
+            var time = at("06:00", today.minusDays(6))
+            val plain = mutableListOf<Sleep>()
+            while (time < at("20:00")) {
+                val end = time.plus(Duration.ofMinutes(random.nextLong(20, 200)))
+                plain += sleep(time, end)
+                time = end.plus(Duration.ofMinutes(random.nextLong(10, 200)))
+                val labelled = plain.map { it.labelled(bedtime) }
+                relabelled += labelled.count { it.clockType != null }
+                val before = Predictor(baby).outlook(plain)
+                val after = Predictor(baby).outlook(labelled)
+                assertEquals(before.toString().stripLabels(), after.toString().stripLabels())
+                assertEquals(DayPlanner(baby).restOfDay(plain, end), DayPlanner(baby).restOfDay(labelled, end))
+            }
+        }
+        assertTrue("some labels differ", relabelled > 1000)
+    }
+
+    @Test
+    fun `a night labelled a nap by a late bedtime is still followed by a first nap`() {
+        val bedtime = LocalTime.of(21, 0)
+        val baby = BabyFacts(today.minusMonths(6), usualBedtime = bedtime)
+        // Short periods before the first nap and long ones between naps, so mixing them up shows.
+        val plain = (6 downTo 1).flatMap { ago ->
+            val day = today.minusDays(ago.toLong())
+            listOf(
+                sleep(at("20:10", day.minusDays(1)), at("06:30", day)),
+                sleep(at("08:00", day), at("09:00", day)),
+                sleep(at("11:50", day), at("12:50", day)),
+            )
+        } + sleep(at("20:10", today.minusDays(1)), at("06:30"))
+        val labelled = plain.map { it.labelled(bedtime) }
+        assertEquals(SleepType.NAP to SleepType.NIGHT, labelled.last().let { it.type to it.typeForEstimates })
+        val nap = nap(baby, labelled)
+        assertEquals(nap(baby, plain).at, nap.at)
+        assertEquals("only periods after a night", 90.0, nap.basis.medianMinutes)
+    }
+
+    private fun String.stripLabels() = replace(Regex("(type|clockType)=[A-Za-z]+"), "")
 }

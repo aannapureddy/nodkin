@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,28 +90,24 @@ fun DayView(
     onOpenSleep: (Sleep) -> Unit,
     onOpenFeed: (Feed) -> Unit,
     onAdd: (Gap) -> Unit,
+    filter: CalendarFilter = CalendarFilter(),
+    /** Off when space is short. The buttons above already say which color is which. */
+    headings: Boolean = true,
+    beside: @Composable RowScope.() -> Unit = {},
 ) {
     val words = LocalTimeText.current
     val parts = day.parts(sleeps, now)
-    val naps = day.counted(sleeps).filter { it.type == SleepType.NAP }
     val minute = now.truncatedTo(ChronoUnit.MINUTES)
-    val planned = remember(prediction, minute, isToday) { if (isToday) prediction?.restOfDay(minute).orEmpty() else emptyList() }
+    val planned = remember(prediction, minute, isToday, filter.naps) { if (isToday && filter.naps) prediction?.restOfDay(minute).orEmpty() else emptyList() }
 
     Column(Modifier.fillMaxSize()) {
-        val total = naps.fold(Duration.ZERO) { sum, nap -> sum + nap.clockLength(now) }
-        Text(
-            if (naps.isEmpty()) {
-                stringResource(if (parts.isEmpty()) R.string.nothing_that_day else R.string.no_naps)
-            } else {
-                pluralStringResource(R.plurals.naps_total, naps.size, naps.size, words.length(total))
-            },
-            Modifier.padding(bottom = 12.dp),
-            style = NodkinText.Small,
-            color = NodkinColors.Quiet,
-        )
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+            Totals(day, isToday, sleeps, parts.isEmpty(), filter, now, Modifier.weight(1f))
+            beside()
+        }
         // Room on the right for the feeds.
         val end = if (feeds == null) 0.dp else FeedLaneWidth + 10.dp
-        if (feeds != null) {
+        if (feeds != null && headings) {
             Row(Modifier.fillMaxWidth().padding(start = LabelWidth, bottom = 8.dp)) {
                 Text(stringResource(R.string.lane_sleep), Modifier.weight(1f), style = NodkinText.Small, color = NodkinColors.Sleep)
                 Text(stringResource(R.string.feeds), Modifier.width(FeedLaneWidth), style = NodkinText.Small, color = NodkinColors.Feed, textAlign = TextAlign.Center)
@@ -135,6 +134,7 @@ fun DayView(
                 // Behind the sleeps, so it never crosses the text of one that is running.
                 if (isToday) NowLine(day, now)
                 parts.forEachIndexed { index, part ->
+                    if (!filter.shows(part.sleep.type)) return@forEachIndexed
                     // Parts run newest first, so the one before this in the list comes after it in the day.
                     // The wake-up needs its own room below the night that ended with it.
                     val room = if (part.to == day.woke) part.to else parts.getOrNull(index - 1)?.from ?: day.end
@@ -149,6 +149,46 @@ fun DayView(
             }
         }
     }
+}
+
+/** Naps and night sleep, added up separately. Each sleep counts whole, on one page only. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Totals(day: DayPage, isToday: Boolean, sleeps: List<Sleep>, empty: Boolean, filter: CalendarFilter, now: Instant, modifier: Modifier) {
+    val words = LocalTimeText.current
+    // Side by side, or one under the other when the text is large.
+    FlowRow(modifier.padding(top = 4.dp, bottom = 12.dp), Arrangement.spacedBy(20.dp)) {
+        if (empty) {
+            Total(stringResource(R.string.nothing_that_day))
+            return@FlowRow
+        }
+        if (filter.naps) {
+            val naps = day.counted(sleeps).count { it.type == SleepType.NAP }
+            val asleep = day.asleep(sleeps, SleepType.NAP, now)
+            if (naps == 0) {
+                Total(stringResource(R.string.no_naps))
+            } else {
+                Total(
+                    pluralStringResource(R.plurals.naps_total, naps, naps, words.length(asleep)),
+                    pluralStringResource(R.plurals.naps_total, naps, naps, words.spokenLength(asleep)),
+                )
+            }
+        }
+        if (filter.nights) {
+            val asleep = day.asleep(sleeps, SleepType.NIGHT, now)
+            when {
+                day.counted(sleeps).any { it.type == SleepType.NIGHT } ->
+                    Total(stringResource(R.string.night_total, words.length(asleep)), stringResource(R.string.night_total, words.spokenLength(asleep)))
+                isToday -> Total(stringResource(R.string.no_night_yet))
+                else -> Total(stringResource(R.string.no_night))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Total(text: String, spoken: String = text) {
+    Text(text, Modifier.semantics { contentDescription = spoken }, style = NodkinText.Small, color = NodkinColors.Quiet)
 }
 
 @Composable

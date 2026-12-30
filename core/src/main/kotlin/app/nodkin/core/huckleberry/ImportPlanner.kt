@@ -7,6 +7,7 @@ import app.nodkin.core.sleep.Sleep
 import app.nodkin.core.sleep.SleepRules
 import app.nodkin.core.sleep.SleepType
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -63,6 +64,7 @@ object ImportPlanner {
         existing: List<Sleep>,
         now: Instant,
         choices: ImportChoices = ImportChoices(),
+        usualBedtime: LocalTime? = null,
     ): ImportPreview {
         val problems = mutableListOf<ImportProblem>()
         val valid = file.sleeps.mapNotNull { row ->
@@ -71,7 +73,7 @@ object ImportPlanner {
                 times == null -> null.also { problems += ImportProblem.BadTime(row.startText, row.endText) }
                 times.second <= times.first ->
                     null.also { problems += ImportProblem.EndNotAfterStart(row.startText, row.endText) }
-                else -> row.row to row.toSleep(times.first, times.second, zone, now)
+                else -> row.row to row.toSleep(times.first, times.second, zone, now).labelled(usualBedtime)
             }
         }.filter { (_, sleep) ->
             val ended = sleep.end ?: now

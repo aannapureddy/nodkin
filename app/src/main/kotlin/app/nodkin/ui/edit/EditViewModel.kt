@@ -14,6 +14,7 @@ import app.nodkin.data.SaveResult
 import app.nodkin.nodkin
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 class EditViewModel(app: Application) : AndroidViewModel(app) {
     private val sleeps = app.nodkin.sleeps
     private var typeChosen = false
+    private var usualBedtime: LocalTime? = null
 
     var draft by mutableStateOf<Sleep?>(null)
         private set
@@ -32,6 +34,7 @@ class EditViewModel(app: Application) : AndroidViewModel(app) {
         if (draft != null) return
         viewModelScope.launch {
             if (id == null) {
+                usualBedtime = sleeps.usualBedtime()
                 val zone = ZoneId.systemDefault()
                 val end = offered?.to ?: Instant.now().truncatedTo(ChronoUnit.MINUTES)
                 draft = Sleep(
@@ -41,7 +44,7 @@ class EditViewModel(app: Application) : AndroidViewModel(app) {
                     end = end,
                     endZone = zone,
                     createdAt = Instant.now(),
-                )
+                ).labelled(usualBedtime)
             } else {
                 val sleep = sleeps.byId(id)
                 typeChosen = true
@@ -64,7 +67,8 @@ class EditViewModel(app: Application) : AndroidViewModel(app) {
     fun setStart(at: Instant) {
         val old = draft ?: return
         // For a new sleep, the nap or night guess follows the start until the parent picks one.
-        change(old.copy(start = at, type = if (typeChosen) old.type else SleepType.guess(at, old.startZone)))
+        val moved = old.copy(start = at)
+        change(if (typeChosen) moved else moved.labelled(usualBedtime))
     }
 
     fun setEnd(at: Instant) {
@@ -73,7 +77,7 @@ class EditViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setType(type: SleepType) {
         typeChosen = true
-        draft?.let { change(it.copy(type = type)) }
+        draft?.let { change(it.chosen(type)) }
     }
 
     fun save(onSaved: () -> Unit) {

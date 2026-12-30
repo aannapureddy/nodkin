@@ -35,7 +35,7 @@ class DayPlanner(private val baby: BabyFacts, private val config: PredictionConf
     private fun usualLength(sleeps: List<Sleep>, now: Instant): Duration {
         val oldest = now.minus(config.history)
         val lengths = sleeps
-            .filter { it.type == SleepType.NAP && !it.isRunning && it.start >= oldest }
+            .filter { it.typeForEstimates == SleepType.NAP && !it.isRunning && it.start >= oldest }
             .map { it.clockLength(now).toMinutes() }
         if (lengths.size < config.fewestNapsForLength) return config.usualNap
         return Predictor.median(lengths)?.let { Duration.ofMinutes(it.toLong().coerceAtLeast(1)) } ?: config.usualNap

@@ -89,7 +89,7 @@ fun HomeScreen(
         if (running != null) {
             BigButton(stringResource(R.string.baby_awake), NodkinColors.Sleep, NodkinColors.OnSleep, { onStop(running) }, button, 80.dp)
         } else {
-            val label = when (SleepType.guess(now, state.today.zone)) {
+            val label = when (SleepType.guess(now, state.today.zone, state.baby?.usualBedtime)) {
                 SleepType.NAP -> R.string.start_nap
                 SleepType.NIGHT -> R.string.start_night
             }
