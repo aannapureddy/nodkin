@@ -36,7 +36,9 @@ Nodkin began as a nap tracker. Feeds came next, because remembering which side w
 
 ## Wakings at night
 
-- A waking is the gap between two night sleeps in the same night. It is worked out from them and never stored, so imported nights show them too.
+- A waking is the gap between two night sleeps in the same night. It is worked out from them and never stored, so imported nights show them too. After 6 hours awake it is another night.
+- For dates and totals, a night with wakings is treated as one sleep from its first moment to its last. It counts on the page where it begins, so what is drawn and what is added up can't disagree.
+- After a long trip, two nights can begin on one calendar page. Each is then listed on its own, never added together.
 - The last wake-up isn't a waking: the parent tapped "Up for the day", or no night sleep follows. A feed during a sleep doesn't make one.
 - Adding a waking splits a sleep. The later part keeps the id, the mood and "Up for the day", because the estimate and alert that morning point to it. Notes stay with the first part.
 - An added waking is marked on the later part (`wakingAdded`), and estimates join it back first (`Wakings.asLogged`). So writing one down later can't move an estimate, an alert or a planned nap. Correcting or removing one that was logged as it happened changes the record, and estimates follow it.

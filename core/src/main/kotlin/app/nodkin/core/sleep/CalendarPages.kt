@@ -35,29 +35,54 @@ data class DayPage(
     val woke: Instant?,
     private val countFrom: Instant,
     private val countTo: Instant,
+    private val nightsFrom: Instant,
+    private val nightsTo: Instant,
 ) : Stretch {
     /**
      * The sleeps that count toward this day's totals, whole. Each counts on one page only, so the
      * end of the previous night, drawn at the top of this one, belongs to the page before. A night
-     * counts whole on the date it began where the baby slept, whatever time it is here.
+     * with wakings counts where its first part does. Without a logged wake-up, a night goes on until
+     * noon, so its end can't land on the next page when its beginning wasn't logged.
      */
     fun counted(sleeps: List<Sleep>): List<Sleep> {
-        // Only for speed: no clock on earth is two days from this one.
-        val near = date.minusDays(2).atStartOfDay(zone).toInstant()..date.plusDays(4).atStartOfDay(zone).toInstant()
-        val around = sleeps.filter { it.start in near }
-        val nights = Wakings.nights(around).filter { Wakings.dateOf(it, around) == date }.flatten().toSet()
+        val nights = countedNights(sleeps).flatten().toSet()
         return sleeps.filter { if (it.type == SleepType.NIGHT) it in nights else it.start >= countFrom && it.start < countTo }
+    }
+
+    private fun countedNights(sleeps: List<Sleep>): List<List<Sleep>> =
+        Wakings.nights(near(sleeps)).filter { it.first().start >= nightsFrom && it.first().start < nightsTo }
+
+    /** Only for speed: enough sleeps to hold every night that could count here. */
+    private fun near(sleeps: List<Sleep>): List<Sleep> {
+        val near = date.minusDays(2).atStartOfDay(zone).toInstant()..date.plusDays(4).atStartOfDay(zone).toInstant()
+        return sleeps.filter { it.start in near }
     }
 
     /** Time asleep in the sleeps of one [type] that count toward this day. Time awake between them is left out. */
     fun asleep(sleeps: List<Sleep>, type: SleepType, now: Instant): Duration =
         counted(sleeps).filter { it.type == type }.fold(Duration.ZERO) { sum, sleep -> sum + sleep.clockLength(now) }
 
-    /** The night that counts toward this day, whole, or null if none has begun. */
-    fun night(sleeps: List<Sleep>, now: Instant): Night? {
-        val counted = counted(sleeps)
-        if (counted.none { it.type == SleepType.NIGHT }) return null
-        return Night(date, asleep(sleeps, SleepType.NIGHT, now), Wakings.among(sleeps).filter { it.before in counted })
+    /**
+     * The night that counts toward this day, whole, or none if it hasn't begun. After a long trip two
+     * can begin on one page. They are listed one by one, never added together.
+     */
+    fun nights(sleeps: List<Sleep>, now: Instant): List<Night> {
+        val nights = mutableListOf<List<Sleep>>()
+        for (night in countedNights(sleeps)) {
+            val before = nights.lastOrNull()
+            if (before != null && isSameNight(before, night.first())) nights[nights.lastIndex] = before + night else nights += night
+        }
+        val wakings = Wakings.among(near(sleeps))
+        return nights.map { parts ->
+            Night(date, parts.fold(Duration.ZERO) { sum, part -> sum + part.clockLength(now) }, wakings.filter { it.before in parts })
+        }
+    }
+
+    /** A nap can come between two parts of a night. Sleeping again after the wake-up counts with the coming night. */
+    private fun isSameNight(night: List<Sleep>, next: Sleep): Boolean {
+        val first = night.first()
+        val again = woke != null && first.start >= woke && clockLength(woke, first.start) < Wakings.LongestAwake
+        return if (again) Wakings.nightOf(next, first.startZone) <= first.start.atZone(first.startZone).toLocalDate() else Wakings.isSameNight(night.last(), next)
     }
 
     /** The first moment of the next date, when this page runs past it. */
@@ -69,17 +94,19 @@ data class DayPage(
  * two days either side of any date asked for.
  */
 class CalendarPages(
-    private val sleeps: List<Sleep>,
+    sleeps: List<Sleep>,
     private val zone: ZoneId,
     private val usualWake: LocalTime?,
     private val now: Instant,
 ) {
+    private val whole = Wakings.wholeNights(sleeps)
+
     /** The page that contains the current time. Before the morning, that is still yesterday's. */
     val today: LocalDate = now.atZone(zone).toLocalDate().let { date ->
         if (now < start(date) || (wakeUp(date) == null && now < dayAfter(start(date.minusDays(1))))) date.minusDays(1) else date
     }
 
-    fun wakeUp(date: LocalDate): Instant? = morningWakeUp(sleeps, date, zone)
+    fun wakeUp(date: LocalDate): Instant? = morningWakeUp(whole, date, zone)
 
     fun page(date: LocalDate): DayPage = page(date, start(date), end(date))
 
@@ -93,8 +120,12 @@ class CalendarPages(
 
     private fun page(date: LocalDate, start: Instant, end: Instant): DayPage {
         val next = date.plusDays(1)
-        return DayPage(date, zone, start, end, wakeUp(date), wakeUp(date) ?: start(date), wakeUp(next) ?: end(date))
+        val woke = wakeUp(date)
+        val wakes = wakeUp(next)
+        return DayPage(date, zone, start, end, woke, woke ?: start(date), wakes ?: end(date), woke ?: noon(date), wakes ?: noon(next))
     }
+
+    private fun noon(date: LocalDate) = date.atTime(LocalTime.NOON).atZone(zone).toInstant()
 
     /** The last full hour at least 30 minutes before the wake-up. */
     private fun start(date: LocalDate): Instant {

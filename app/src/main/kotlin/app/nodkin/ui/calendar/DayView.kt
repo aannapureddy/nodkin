@@ -187,9 +187,10 @@ private fun Totals(day: DayPage, isToday: Boolean, sleeps: List<Sleep>, empty: B
             }
         }
         if (filter.nights) {
-            val night = day.night(sleeps, now)
+            val nights = day.nights(sleeps, now)
+            nights.forEach { Total(nightSummary(it, spoken = false), nightSummary(it, spoken = true)) }
             when {
-                night != null -> Total(nightSummary(night, spoken = false), nightSummary(night, spoken = true))
+                nights.isNotEmpty() -> Unit
                 isToday -> Total(stringResource(R.string.no_night_yet))
                 else -> Total(stringResource(R.string.no_night))
             }

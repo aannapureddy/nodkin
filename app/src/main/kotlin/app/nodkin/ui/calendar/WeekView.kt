@@ -86,13 +86,13 @@ private fun DayColumn(day: DayPage, sleeps: List<Sleep>, filter: CalendarFilter,
     val words = LocalTimeText.current
     val parts = day.parts(sleeps, now).filter { filter.shows(it.sleep.type) }
     val naps = day.counted(sleeps).count { it.type == SleepType.NAP }
-    val night = day.night(sleeps, now)
+    val nights = day.nights(sleeps, now).map { nightSummary(it, spoken = true) }
     val napSummary = if (naps == 0) {
         stringResource(R.string.no_naps)
     } else {
         pluralStringResource(R.plurals.naps_total, naps, naps, words.spokenLength(day.asleep(sleeps, SleepType.NAP, now)))
     }
-    val nightText = if (night == null) stringResource(R.string.no_night) else nightSummary(night, spoken = true)
+    val nightText = if (nights.isEmpty()) stringResource(R.string.no_night) else nights.joinToString()
     val spoken = listOfNotNull(words.fullDay(day.date), napSummary.takeIf { filter.naps }, nightText.takeIf { filter.nights }).joinToString()
     Column(
         modifier
