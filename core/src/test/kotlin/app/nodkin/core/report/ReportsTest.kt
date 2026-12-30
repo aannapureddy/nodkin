@@ -144,6 +144,6 @@ class ReportsTest {
         assertEquals(listOf("", "", "", "", "", ""), rows[5].drop(9))
         val sideOnly = FeedRules.typed("e", at(18, "09:00"), zone, Duration.ZERO, Duration.ZERO, Side.RIGHT, now)
         val row = Csv.rows(RecordsCsv.write(emptyList(), listOf(sideOnly), now))[1]
-        assertEquals(listOf("2030-06-18 09:00", "", "", "", "", "Right"), row.slice(listOf(1, 2, 3, 9, 10, 11)))
+        assertEquals(listOf("2030-06-18 09:00", "", "", "", "", "", "Right"), row.slice(listOf(1, 2, 3, 5, 9, 10, 11)))
     }
 }
