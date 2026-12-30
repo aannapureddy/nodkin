@@ -21,16 +21,18 @@ data class Night(val date: LocalDate, val asleep: Duration, val wakings: List<Wa
 
 object Wakings {
     /** Every waking among [sleeps], oldest first. The last wake-up of a night isn't one, because no night sleep follows it. */
-    fun among(sleeps: List<Sleep>): List<Waking> = sleeps.sortedBy { it.start }.zipWithNext().mapNotNull { (before, after) ->
-        if (goesOn(before, after)) Waking(before, after).takeIf { it.length >= Shortest } else null
-    }
+    fun among(sleeps: List<Sleep>): List<Waking> =
+        nights(sleeps).flatMap { night -> night.zipWithNext { before, after -> Waking(before, after) } }.filter { it.length >= Shortest }
 
     /** The night sleeps among [sleeps], those of one night together. */
     fun nights(sleeps: List<Sleep>): List<List<Sleep>> {
         val nights = mutableListOf<MutableList<Sleep>>()
         var last: Sleep? = null
         for (sleep in sleeps.sortedBy { it.start }) {
-            if (last != null && goesOn(last, sleep)) nights.last() += sleep else if (sleep.type == SleepType.NIGHT) nights += mutableListOf(sleep)
+            if (sleep.type == SleepType.NIGHT) {
+                val goesOn = last?.type == SleepType.NIGHT && last.end != null && !last.upForDay && isSameNight(nights.last(), sleep)
+                if (goesOn) nights.last() += sleep else nights += mutableListOf(sleep)
+            }
             last = sleep
         }
         return nights
@@ -40,17 +42,18 @@ object Wakings {
     fun wholeNights(sleeps: List<Sleep>): List<Sleep> = sleeps.filter { it.type != SleepType.NIGHT } +
         nights(sleeps).map { it.first().copy(end = it.last().end, endZone = it.last().endZone, upForDay = it.last().upForDay) }
 
-    /** Whether [b], the next sleep after [a], is more of the same night. */
-    private fun goesOn(a: Sleep, b: Sleep) =
-        a.type == SleepType.NIGHT && b.type == SleepType.NIGHT && a.end != null && !a.upForDay && isSameNight(a, b)
-
     /**
-     * Whether night sleep [b] belongs to the same night as [a] before it. Both are judged by the clock
-     * where [b] began: the first bedtime after a flight can still be morning where [a] did. After
-     * [LongestAwake] it is another night, whatever the clock says.
+     * Whether night sleep [next] belongs to the [night] before it. Both are judged by when they began, on
+     * the clock where [next] did: the first bedtime after a flight can still be morning where the night
+     * began. That clock counts too when the baby was awake only [Briefly], because the phone may have
+     * changed its time zone in the middle of a night. After [LongestAwake] it is always another night.
      */
-    fun isSameNight(a: Sleep, b: Sleep): Boolean =
-        nightOf(a, b.startZone) == nightOf(b, b.startZone) && (a.end == null || clockLength(a.end, b.start) < LongestAwake)
+    fun isSameNight(night: List<Sleep>, next: Sleep): Boolean {
+        val first = night.first()
+        val awake = night.last().end?.let { clockLength(it, next.start) } ?: Duration.ZERO
+        fun agrees(zone: ZoneId) = nightOf(first, zone) == nightOf(next, zone)
+        return awake < LongestAwake && (agrees(next.startZone) || (awake < Briefly && agrees(first.startZone)))
+    }
 
     /** The date of the evening before [sleep] by the clock in [zone]. A night runs from noon to noon. */
     fun nightOf(sleep: Sleep, zone: ZoneId): LocalDate {
@@ -125,6 +128,8 @@ object Wakings {
         clockLength(start, from) >= Shortest && clockLength(from, to) >= Shortest && clockLength(from, to) < LongestAwake && (end == null || clockLength(to, end) >= Shortest)
 
     private val Shortest: Duration = Duration.ofMinutes(1)
+    private val Briefly: Duration = Duration.ofHours(2)
+
     /** Awake for this long, the baby is up, not waking in the night. */
     val LongestAwake: Duration = Duration.ofHours(6)
     private const val STEP_SECONDS = 300L
