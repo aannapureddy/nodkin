@@ -34,7 +34,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.nodkin.R
 import app.nodkin.core.feed.Feed
@@ -65,8 +67,10 @@ fun CalendarScreen(
     val clockDate = now.atZone(zone).toLocalDate()
     val recent = remember(clockDate, zone) { model.sleeps(clockDate.minusDays(1), clockDate, zone) }.collectAsState(null).value ?: return
     val usualWake = state.baby?.usualWake
-    // On its side, a phone has room for one row of buttons above the day.
-    val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+    // On its side or in split screen, the rows of buttons share space to leave some for the day.
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+    val short = window.height < 480.dp
+    val oneRow = short && window.width >= 700.dp
     val today = CalendarPages(recent, zone, usualWake, now).today
     var week by rememberSaveable { mutableStateOf(false) }
     // Null means "today", so the calendar moves on by itself in the morning.
@@ -85,6 +89,8 @@ fun CalendarScreen(
         val title = when {
             week && date == today -> stringResource(R.string.last_7_days)
             week -> stringResource(R.string.range, words.shortDate(first), words.shortDate(date))
+            // The whole date only fits beside the buttons in a wide window.
+            short && !oneRow && date < today.minusDays(1) -> words.shortDate(date)
             else -> words.day(date, today)
         }
         val withFeeds = !week && state.feeds.shown
@@ -99,17 +105,23 @@ fun CalendarScreen(
             }
         }
         if (short) {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Text(
                     title,
                     Modifier.weight(1.2f).semantics { heading() },
-                    style = NodkinText.Title,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = NodkinText.Title.fontSize),
-                    maxLines = 1,
+                    style = NodkinText.Title.copy(lineHeight = 1.2.em),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = NodkinText.Title.fontSize),
+                    // Only a week's dates are short enough words to break well.
+                    maxLines = if (week && !oneRow) 2 else 1,
+                    softWrap = week && !oneRow,
                 )
                 arrows()
-                dayOrWeek(Modifier.weight(1.2f))
-                FilterRow(filter, withFeeds, Modifier.weight(2f), onFilter)
+                dayOrWeek(Modifier.weight(if (oneRow) 1.2f else 1.8f))
+                if (oneRow) FilterRow(filter, withFeeds, Modifier.weight(2f), onFilter)
+            }
+            if (!oneRow) {
+                FilterRow(filter, withFeeds, Modifier.fillMaxWidth(), onFilter)
+                HiddenNote(filter, withFeeds, Modifier.fillMaxWidth(), onFilter)
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -122,7 +134,7 @@ fun CalendarScreen(
         }
         val loaded = sleeps ?: return@Column
         val nothing = filter.nothing(withFeeds)
-        if (short && (week || nothing)) HiddenNote(filter, withFeeds, Modifier.fillMaxWidth(), onFilter)
+        if (oneRow && (week || nothing)) HiddenNote(filter, withFeeds, Modifier.fillMaxWidth(), onFilter)
         if (nothing) return@Column
         val pages = CalendarPages(loaded, zone, usualWake, now)
         if (week) {
@@ -135,9 +147,9 @@ fun CalendarScreen(
             val feeds by remember(page) { model.feeds(page) }.collectAsState(emptyList())
             DayView(
                 page, page.date == today, loaded, feeds.takeIf { withFeeds && filter.feeds }, state.prediction, now,
-                onOpenSleep, onOpenFeed, onAdd, filter,
+                onOpenSleep, onOpenFeed, onAdd, filter, headings = !short,
                 // Beside the totals, to leave the day as much room as possible.
-                beside = { if (short) HiddenNote(filter, withFeeds, Modifier.weight(1f), onFilter) },
+                beside = { if (oneRow) HiddenNote(filter, withFeeds, Modifier.weight(1f), onFilter) },
             )
         }
     }
@@ -161,6 +173,13 @@ fun Segment(text: String, selected: Boolean, modifier: Modifier = Modifier, onCl
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = NodkinText.BodyBold, color = if (selected) NodkinColors.Ground else NodkinColors.Quiet)
+        Text(
+            text,
+            style = NodkinText.BodyBold,
+            color = if (selected) NodkinColors.Ground else NodkinColors.Quiet,
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = NodkinText.BodyBold.fontSize),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
