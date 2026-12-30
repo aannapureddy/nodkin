@@ -24,8 +24,8 @@ android {
         applicationId = "app.nodkin"
         minSdk = 33
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.8.0"
+        versionCode = 10
+        versionName = "0.9.0"
     }
 
     signingConfigs {
@@ -95,6 +95,9 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
 
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

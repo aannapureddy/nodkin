@@ -13,12 +13,12 @@ data class DayPart(val sleep: Sleep, val from: Instant, val to: Instant) {
 /** A stretch of a day with nothing logged. */
 data class Gap(val from: Instant, val to: Instant)
 
-/** One calendar day in one time zone. It is 23 or 25 hours long when the clocks change. */
-data class Day(val date: LocalDate, val zone: ZoneId) {
-    val start: Instant = date.atStartOfDay(zone).toInstant()
-    val end: Instant = date.plusDays(1).atStartOfDay(zone).toInstant()
+/** A stretch of time shown together, such as a day. */
+interface Stretch {
+    val start: Instant
+    val end: Instant
 
-    /** Sleeps touching this day, cut at midnight for display, newest first. */
+    /** Sleeps touching this stretch, cut at its ends for display, newest first. */
     fun parts(sleeps: List<Sleep>, now: Instant): List<DayPart> =
         sleeps.mapNotNull { sleep ->
             val from = maxOf(sleep.start, start)
@@ -26,7 +26,7 @@ data class Day(val date: LocalDate, val zone: ZoneId) {
             if (to > from) DayPart(sleep, from, to) else null
         }.sortedByDescending { it.from }
 
-    /** The empty stretches of this day up to [now], oldest first. Anything under a minute is ignored. */
+    /** The empty parts of this stretch up to [now], oldest first. Anything under a minute is ignored. */
     fun gaps(parts: List<DayPart>, now: Instant): List<Gap> {
         val limit = minOf(end, now)
         val gaps = mutableListOf<Gap>()
@@ -38,6 +38,12 @@ data class Day(val date: LocalDate, val zone: ZoneId) {
         if (limit > from) gaps += Gap(from, limit)
         return gaps.filter { Duration.between(it.from, it.to) >= Duration.ofMinutes(1) }
     }
+}
+
+/** One calendar day in one time zone. It is 23 or 25 hours long when the clocks change. */
+data class Day(val date: LocalDate, val zone: ZoneId) : Stretch {
+    override val start: Instant = date.atStartOfDay(zone).toInstant()
+    override val end: Instant = date.plusDays(1).atStartOfDay(zone).toInstant()
 
     companion object {
         private val SuggestedNap = Duration.ofMinutes(30)
