@@ -50,7 +50,10 @@ data class BackupFile(
         const val APP = "nodkin"
 
         /** The newest format this version reads. */
-        const val FORMAT = 2
+        const val FORMAT = 3
+
+        /** Before a sleep could count as something else in estimates. */
+        const val ONE_LABEL = 2
 
         /** Before feeds. Still written when there are none, so older versions can open the file. */
         const val WITHOUT_FEEDS = 1
@@ -184,18 +187,24 @@ class BackupRepository(
     ): BackupFile {
         val baby = db.baby().get()
         val feeds = db.feeds().all().map { it.toModel().toBackup() }
+        val sleeps = db.sleeps().all().map { it.toBackup() }
+        val imports = db.imports().all().map { it.toBackup() }
         return BackupFile(
             app = BackupFile.APP,
-            format = if (feeds.isEmpty()) BackupFile.WITHOUT_FEEDS else BackupFile.FORMAT,
+            format = when {
+                (sleeps + imports.flatMap { it.replaced }).any { it.clockType != null } -> BackupFile.FORMAT
+                feeds.isEmpty() -> BackupFile.WITHOUT_FEEDS
+                else -> BackupFile.ONE_LABEL
+            },
             exportedAt = clock.instant().toString(),
             baby = baby?.let {
                 BackupBaby(it.name, it.birthDate, it.dueDate, it.bornBefore37Weeks, it.usualWake, it.usualBedtime)
             },
             clockFormat = clockFormat.name,
-            sleeps = db.sleeps().all().map { it.toBackup() },
+            sleeps = sleeps,
             manualWindow = manualWindow,
             alerts = BackupAlerts(alerts.on, alerts.lead.toMinutes().toInt(), alerts.quiet?.from?.toString(), alerts.quiet?.to?.toString()),
-            imports = db.imports().all().map { it.toBackup() },
+            imports = imports,
             predictions = db.predictions().all().map { it.toBackup() },
             feeds = feeds,
             feedSettings = BackupFeedSettings(feedSettings.onHome, feedSettings.unit?.name, feedSettings.ask),

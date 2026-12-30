@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -90,6 +91,7 @@ fun DayView(
     onOpenFeed: (Feed) -> Unit,
     onAdd: (Gap) -> Unit,
     filter: CalendarFilter = CalendarFilter(),
+    beside: @Composable RowScope.() -> Unit = {},
 ) {
     val words = LocalTimeText.current
     val parts = day.parts(sleeps, now)
@@ -97,7 +99,10 @@ fun DayView(
     val planned = remember(prediction, minute, isToday, filter.naps) { if (isToday && filter.naps) prediction?.restOfDay(minute).orEmpty() else emptyList() }
 
     Column(Modifier.fillMaxSize()) {
-        Totals(day, isToday, sleeps, parts.isEmpty(), filter, now)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+            Totals(day, isToday, sleeps, parts.isEmpty(), filter, now, Modifier.weight(1f))
+            beside()
+        }
         // Room on the right for the feeds.
         val end = if (feeds == null) 0.dp else FeedLaneWidth + 10.dp
         if (feeds != null) {
@@ -147,10 +152,10 @@ fun DayView(
 /** Naps and night sleep, added up separately. Each sleep counts whole, on one page only. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Totals(day: DayPage, isToday: Boolean, sleeps: List<Sleep>, empty: Boolean, filter: CalendarFilter, now: Instant) {
+private fun Totals(day: DayPage, isToday: Boolean, sleeps: List<Sleep>, empty: Boolean, filter: CalendarFilter, now: Instant, modifier: Modifier) {
     val words = LocalTimeText.current
     // Side by side, or one under the other when the text is large.
-    FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), Arrangement.spacedBy(20.dp)) {
+    FlowRow(modifier.padding(top = 4.dp, bottom = 12.dp), Arrangement.spacedBy(20.dp)) {
         if (empty) {
             Total(stringResource(R.string.nothing_that_day))
             return@FlowRow

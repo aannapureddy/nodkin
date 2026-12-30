@@ -241,5 +241,25 @@ class PredictorTest {
         assertTrue("some labels differ", relabelled > 1000)
     }
 
+    @Test
+    fun `a night labelled a nap by a late bedtime is still followed by a first nap`() {
+        val bedtime = LocalTime.of(21, 0)
+        val baby = BabyFacts(today.minusMonths(6), usualBedtime = bedtime)
+        // Short periods before the first nap and long ones between naps, so mixing them up shows.
+        val plain = (6 downTo 1).flatMap { ago ->
+            val day = today.minusDays(ago.toLong())
+            listOf(
+                sleep(at("20:10", day.minusDays(1)), at("06:30", day)),
+                sleep(at("08:00", day), at("09:00", day)),
+                sleep(at("11:50", day), at("12:50", day)),
+            )
+        } + sleep(at("20:10", today.minusDays(1)), at("06:30"))
+        val labelled = plain.map { it.labelled(bedtime) }
+        assertEquals(SleepType.NAP to SleepType.NIGHT, labelled.last().let { it.type to it.typeForEstimates })
+        val nap = nap(baby, labelled)
+        assertEquals(nap(baby, plain).at, nap.at)
+        assertEquals("only periods after a night", 90.0, nap.basis.medianMinutes)
+    }
+
     private fun String.stripLabels() = replace(Regex("(type|clockType)=[A-Za-z]+"), "")
 }

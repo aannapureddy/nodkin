@@ -54,6 +54,7 @@ import app.nodkin.nodkin
 import app.nodkin.ui.LocalTimeText
 import app.nodkin.ui.ScreenTitle
 import app.nodkin.ui.calendar.Segment
+import app.nodkin.ui.calendar.entry
 import app.nodkin.ui.feed.FeedsState
 import app.nodkin.ui.rememberNow
 import app.nodkin.ui.theme.NodkinColors
@@ -201,7 +202,7 @@ private fun DayByDay(days: List<DayTotal>, view: SleepView, today: LocalDate) {
 @Composable
 private fun Key(text: String, color: Color) {
     Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(color))
+        Box(Modifier.size(16.dp).entry(color))
         Text(text, style = NodkinText.Small, color = NodkinColors.Quiet)
     }
 }

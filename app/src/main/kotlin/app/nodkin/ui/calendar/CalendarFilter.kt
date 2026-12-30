@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -33,17 +33,22 @@ data class CalendarFilter(val naps: Boolean = true, val nights: Boolean = true, 
     fun shows(type: SleepType) = if (type == SleepType.NAP) naps else nights
 }
 
-/** On and off buttons for each kind of entry, and what is hidden. Week has no feeds, so [withFeeds] is false there. */
+/** On and off buttons for each kind of entry. Week has no feeds, so [withFeeds] is false there. */
 @Composable
-fun FilterRow(filter: CalendarFilter, withFeeds: Boolean, onChange: (CalendarFilter) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
+fun FilterRow(filter: CalendarFilter, withFeeds: Boolean, modifier: Modifier = Modifier, onChange: (CalendarFilter) -> Unit) {
+    Row(modifier, Arrangement.spacedBy(8.dp)) {
         val each = Modifier.weight(1f)
         Toggle(stringResource(R.string.filter_naps), NodkinColors.Sleep, filter.naps, each) { onChange(filter.copy(naps = it)) }
         Toggle(stringResource(R.string.filter_nights), NodkinColors.Night, filter.nights, each) { onChange(filter.copy(nights = it)) }
         if (withFeeds) Toggle(stringResource(R.string.feeds), NodkinColors.Feed, filter.feeds, each) { onChange(filter.copy(feeds = it)) }
     }
+}
+
+/** Says what is hidden, with a way back, so nothing looks lost. */
+@Composable
+fun HiddenNote(filter: CalendarFilter, withFeeds: Boolean, modifier: Modifier = Modifier, onChange: (CalendarFilter) -> Unit) {
     hidden(filter, withFeeds)?.let {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Row(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Text(stringResource(it), Modifier.weight(1f), style = NodkinText.BodyBold)
             QuietButton(stringResource(R.string.show_all), { onChange(CalendarFilter()) })
         }
@@ -73,20 +78,24 @@ private fun Toggle(text: String, color: Color, on: Boolean, modifier: Modifier, 
             .then(if (on) Modifier.background(NodkinColors.Panel) else Modifier.border(2.dp, NodkinColors.Line, shape))
             .toggleable(on, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 8.dp),
-        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            .padding(horizontal = 6.dp),
+        Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
         val square = Modifier.size(16.dp).clip(RoundedCornerShape(4.dp))
-        Box(if (on) square.background(color) else square.border(2.dp, NodkinColors.Quiet, RoundedCornerShape(4.dp)))
+        Box(if (on) square.entry(color) else square.border(2.dp, NodkinColors.Quiet, RoundedCornerShape(4.dp)))
         Text(
             text,
             Modifier.weight(1f, fill = false),
             style = NodkinText.BodyBold,
             color = if (on) NodkinColors.Text else NodkinColors.Quiet,
-            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = NodkinText.BodyBold.fontSize),
+            autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = NodkinText.BodyBold.fontSize),
             maxLines = 1,
             softWrap = false,
         )
     }
 }
+
+/** The color of a kind of entry. Night is dark, so it gets an edge that shows up on any background. */
+fun Modifier.entry(color: Color, shape: Shape = RoundedCornerShape(4.dp)): Modifier =
+    background(color, shape).then(if (color == NodkinColors.Night) Modifier.border(1.dp, NodkinColors.Sleep, shape) else Modifier)

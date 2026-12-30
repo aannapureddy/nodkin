@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import app.nodkin.R
 import app.nodkin.core.report.DayTotal
 import app.nodkin.ui.LocalTimeText
+import app.nodkin.ui.calendar.entry
 import app.nodkin.ui.theme.NodkinColors
 import app.nodkin.ui.theme.NodkinText
 import java.time.Duration
@@ -171,13 +173,13 @@ private fun Bar(
                 .then(if (selected) Modifier.border(2.dp, NodkinColors.Text, shape) else Modifier)
                 .clip(shape)
                 // Today isn't over, so its bar is fainter.
-                .alpha(if (isToday) 0.5f else 1f),
+                .alpha(if (isToday) 0.6f else 1f),
             Arrangement.spacedBy(2.dp),
         ) {
             val naps = if (view == SleepView.NIGHTS) 0L else day.napTime.toMinutes()
             val night = if (view == SleepView.NAPS) 0L else day.nightTime.toMinutes()
             if (naps > 0) Box(Modifier.fillMaxWidth().weight(naps.toFloat()).background(NodkinColors.Sleep))
-            if (night > 0) Box(Modifier.fillMaxWidth().weight(night.toFloat()).background(NodkinColors.Night))
+            if (night > 0) Box(Modifier.fillMaxWidth().weight(night.toFloat()).entry(NodkinColors.Night, RectangleShape))
         }
         if (numbered) {
             Text(

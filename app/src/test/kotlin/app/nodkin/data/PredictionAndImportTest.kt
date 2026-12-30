@@ -201,4 +201,13 @@ class PredictionAndImportTest {
         assertEquals(1 to 0, db.feeds().all().size to db.sleeps().all().size)
         assertTrue("sleeps don't depend on feeds", imports.save(preview, withSleeps = true, withFeeds = false))
     }
+
+    @Test
+    fun `an import is labelled by the saved bedtime`() = runTest {
+        db.baby().put(Baby("Test", LocalDate.of(2030, 2, 15), usualBedtime = java.time.LocalTime.of(19, 30)).toEntity(now))
+        val file = checkNotNull(HuckleberryFile.read("Type,Start,End,Duration\nSleep,2030-04-30 19:05,2030-04-30 23:05,04:00"))
+        val imports = ImportRepository(db, clock) {}
+        val sleep = imports.preview(file, zone, ImportChoices()).sleeps.sleeps.single()
+        assertEquals(app.nodkin.core.sleep.SleepType.NIGHT to app.nodkin.core.sleep.SleepType.NAP, sleep.type to sleep.typeForEstimates)
+    }
 }

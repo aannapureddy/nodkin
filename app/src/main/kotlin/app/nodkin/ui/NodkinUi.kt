@@ -85,40 +85,40 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable
-private data object Home : NavKey
+internal data object Home : NavKey
 
 @Serializable
-private data object Timer : NavKey
+internal data object Timer : NavKey
 
 @Serializable
-private data object Settings : NavKey
+internal data object Settings : NavKey
 
 @Serializable
-private data object Calendar : NavKey
+internal data object Calendar : NavKey
 
 @Serializable
-private data object Reports : NavKey
+internal data object Reports : NavKey
 
 @Serializable
-private data object Import : NavKey
+internal data object Import : NavKey
 
 @Serializable
-private data object EditBaby : NavKey
+internal data object EditBaby : NavKey
 
 @Serializable
-private data class EditSleep(val id: String?, val fromMs: Long? = null, val toMs: Long? = null) : NavKey
+internal data class EditSleep(val id: String?, val fromMs: Long? = null, val toMs: Long? = null) : NavKey
 
 @Serializable
-private data object FeedTiming : NavKey
+internal data object FeedTiming : NavKey
 
 @Serializable
-private data object FeedForgotten : NavKey
+internal data object FeedForgotten : NavKey
 
 @Serializable
-private data object Bottle : NavKey
+internal data object Bottle : NavKey
 
 @Serializable
-private data class EditFeed(val id: String?) : NavKey
+internal data class EditFeed(val id: String?) : NavKey
 
 private val Tabs = listOf(Home, Calendar, Reports, Settings)
 

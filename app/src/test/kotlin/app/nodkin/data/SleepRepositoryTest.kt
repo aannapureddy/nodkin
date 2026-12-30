@@ -70,6 +70,7 @@ class SleepRepositoryTest {
         val nap = startAt("18:50")
         val night = startAt("19:05")
         assertEquals(SleepType.NAP to SleepType.NIGHT, nap.type to night.type)
+        assertEquals("estimates still take it for a nap", SleepType.NAP, sleeps.byId(night.id)?.typeForEstimates)
 
         for (later in listOf("18:00", "22:00", null)) {
             bedtime(later)

@@ -208,6 +208,8 @@ class BackupTest {
     @Test
     fun `only a backup with feeds needs the newer version`() = runTest {
         fill()
+        assertTrue("a bedtime label", "\"format\": 3," in backups.export())
+        db.sleeps().delete("d")
         assertTrue("\"format\": 1," in backups.export())
         db.feeds().put(feeds.first().toEntity())
         assertTrue("\"format\": 2," in backups.export())
