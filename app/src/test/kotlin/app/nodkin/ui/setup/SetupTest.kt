@@ -129,6 +129,12 @@ class SetupTest {
         tap("OK")
     }
 
+    /** Gives reading a file, which hops between threads, time to reach the screen. */
+    private fun letItFinish() = repeat(20) {
+        Thread.sleep(50)
+        compose.waitForIdle()
+    }
+
     private fun back() = compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
     @Test
@@ -238,8 +244,7 @@ class SetupTest {
         tap("Next")
         wait("Bring in earlier records?")
         arrived.countDown()
-        Thread.sleep(500)
-        compose.waitForIdle()
+        letItFinish()
         assertEquals("the parent left that file", true, shows("Skip for now"))
 
         picked = export
@@ -268,8 +273,7 @@ class SetupTest {
         tap("Next")
         wait("Bring in earlier records?")
         arrived.countDown()
-        Thread.sleep(500)
-        compose.waitForIdle()
+        letItFinish()
         assertEquals(true, shows("Skip for now"))
     }
 
@@ -313,8 +317,7 @@ class SetupTest {
             model.setZone(ZoneOffset.UTC)
             model.close()
         }
-        Thread.sleep(500)
-        compose.waitForIdle()
+        letItFinish()
         assertNull(model.preview)
     }
 }
